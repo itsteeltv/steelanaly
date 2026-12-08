@@ -1,0 +1,172 @@
+# ROADMAP — plan de développement
+
+État au 8 décembre 2026.
+
+| Phase | Statut |
+| --- | --- |
+| 0 — Audit et préparation | terminée, validée le 8 décembre 2026 |
+| 1 — Architecture et fondations | **terminée, en attente de ta validation** |
+| 3, 2, 4 à 10 | non commencées |
+
+Aucune phase ne démarre sans ta validation de la précédente.
+
+## Règles du projet (résumé du cahier des charges)
+
+À relire en début de chaque session.
+
+- Pas de fonctionnalité factice, pas de bouton sans action, pas de statistique inventée, pas de faux résultat d'analyse.
+- Aucune explication échiquéenne non vérifiée présentée comme certaine.
+- Aucune fonctionnalité existante supprimée sans justification ; aucune donnée existante perdue.
+- Aucune ressource propriétaire de chess.com copiée.
+- Interface : conçue sans Figma, par ta décision du 8 décembre 2026 (le cahier des charges prévoyait la maquette Figma comme référence ; le fichier fourni est vide). Le fichier Figma d'origine n'est ni modifié ni supprimé.
+- Une fonctionnalité n'est terminée que si elle fonctionne, est testée et est documentée.
+- Confirmation obligatoire avant : suppression de données, opération destructive, remplacement d'architecture sans migration, paramètres système, service payant, publication ou déploiement, modification du fichier Figma d'origine.
+
+Le cahier des charges complet n'est pas dans le dépôt : il n'existe que dans la conversation du 8 décembre 2026. À enregistrer dans `docs/PROJECT.md` au début de la Phase 1.
+
+## Changements d'ordre par rapport au plan initial
+
+| Changement | Raison |
+| --- | --- |
+| La Phase 3 (moteur) passe avant la Phase 2 (interface) | le moteur est le défaut le plus grave et ne dépend d'aucun écran. Tant qu'il n'est pas fiable, les statistiques, le bilan et les exercices personnalisés reposeraient sur des fautes inventées |
+| La Phase 2 se fait sans Figma (décision D4 du 8 décembre 2026) | le fichier fourni est vide ; l'interface sera conçue à partir d'un système de design documenté dans le code, que tu valideras avant la généralisation aux écrans |
+| Les robots (7) restent avant l'entraîneur (8) | l'entraîneur réutilise la partie contre le moteur |
+
+Ordre retenu : 0 → 1 → 3 → 2 → 4 → 5 → 6 → 7 → 8 → 9 → 10.
+
+Taille indicative : S = une session de travail, M = deux à trois, L = quatre ou plus. Ce sont des ordres de grandeur, à réviser à la fin de chaque phase.
+
+---
+
+## Phase 1 — Architecture et fondations (L)
+
+Dépend de : D1, D3, D5.
+
+1. Dépôt git et premier commit de l'état actuel.
+2. **Sauvegarde des analyses existantes** : export JSON des clés `sfa:`, livré et utilisé avant tout le reste.
+3. Mise en place de la pile (Vite, TypeScript, Vitest) ; les tests actuels de `metrics.js` tournent dans le nouvel outil.
+4. Découpage de `app.js` : service chess.com, agrégations, stockage, rendu.
+5. Base IndexedDB, schéma version 1, système de migrations.
+6. Migration des analyses existantes, avec vérification d'intégrité ; les clés d'origine sont conservées.
+7. Conservation des parties ; période en mois calendaires réels.
+8. Import PGN (un ou plusieurs fichiers), doublons, validation, rapport d'erreurs.
+9. Export et import d'une sauvegarde complète.
+10. Routeur et coquille de navigation ; gestion commune des erreurs, des chargements et des états vides.
+11. Documents : `PROJECT.md`, `DATABASE.md`, `TESTING.md`, `CHANGELOG.md`, `KNOWN_ISSUES.md`.
+
+Terminée quand : l'application fait tout ce qu'elle fait aujourd'hui, les parties et analyses survivent à un rechargement et à un passage hors ligne, tes anciennes analyses sont lisibles, et les tests unitaires, d'intégration (stockage, import, migration) et de bout en bout passent.
+
+**Bilan (8 décembre 2026) : les onze points sont réalisés.** Détail dans `CHANGELOG.md`, vérifications dans `TESTING.md`.
+
+Écarts par rapport au plan :
+
+- Point 2 : ton adresse d'origine n'étant pas connue, l'export des anciennes analyses est une page autonome (`public/export-analyses.html`) à ouvrir depuis cette adresse, complétée par une détection automatique si la nouvelle application tourne à la même adresse. **Je n'ai pas pu l'exécuter sur tes vraies données** : la reprise est vérifiée sur des données d'essai au format de l'ancienne application.
+- Le moteur n'a reçu aucune modification, pas même le réglage `Contempt` : tout changement d'évaluation est regroupé en Phase 3, avec ses positions de référence.
+- « Hors ligne » couvre la consultation. L'analyse demande encore une connexion (moteur téléchargé), jusqu'à la Phase 3.
+
+Reste à faire de ton côté : lancer `npm run dev`, reprendre tes anciennes analyses (`PROJECT.md`), et me dire si tout ce que tu utilisais est bien là.
+
+## Phase 3 — Analyseur d'échecs (L)
+
+Dépend de : Phase 1, D2.
+
+1. Stockfish 19 lite servi par l'application ; service d'analyse (groupe de Workers, file à priorités, annulation, reprise, délais, redémarrage).
+2. Cache de positions.
+3. Évaluations stockées du point de vue des blancs, mats avec leur distance, contexte complet.
+4. Comparaison coup joué / meilleur coup dans la même recherche.
+5. Sept classes, seuils calibrés sur des parties de référence et figés par des tests.
+6. Profils rapide, standard, approfondi, expert, personnalisé ; profondeur atteinte affichée.
+7. Détecteurs de motifs, chacun avec ses positions de test.
+8. Explications par gabarits avec niveau de certitude ; remplacement des textes psychologiques actuels.
+9. Bilan : graphique d'évaluation, moments décisifs, résumé en cinq questions.
+10. Ré-analyse proposée pour les analyses issues de l'ancien moteur.
+
+Terminée quand : sur la partie de référence de l'audit, aucun coup théorique d'ouverture n'est classé comme faute ; aucun « meilleur coup » ne porte de perte ; la classification est stable entre les profils standard et approfondi au-delà d'un seuil fixé en début de phase ; une analyse interrompue reprend sans recalcul ; le moteur fonctionne hors ligne.
+
+## Phase 2 — Interface (L)
+
+Dépend de : Phase 1, Phase 3, D6 (identité visuelle). Sans Figma (D4).
+
+1. Système de design écrit et documenté (`docs/DESIGN_SYSTEM.md`) : couleurs, typographies, espacements, états, thèmes. Identité propre, sans reprise de celle de chess.com.
+2. Un écran de référence réalisé avec ce système et **soumis à ta validation** avant de généraliser.
+3. Composants communs : bouton, carte, tableau, onglets, filtres, fenêtre de confirmation, messages d'état.
+4. Échiquier interactif : déplacement des pièces, coups légaux, flèches, cases marquées, pièces SVG, variantes jouables, clavier.
+5. Écrans existants refondus : Accueil, Analyser, Historique, Bilan, Statistiques.
+6. Adaptation mobile, thème clair et thème sombre, accessibilité au clavier.
+7. Contrôle visuel écran par écran (captures bureau et mobile) par rapport au système de design, écarts documentés.
+
+Terminée quand : chaque écran livré respecte le système de design validé, chaque contrôle visible a une action, et les tests d'interface (navigation, filtres, échiquier, adaptation mobile, états d'erreur) passent.
+
+## Phase 4 — Statistiques avancées (M)
+
+Dépend de : Phases 1, 3, 2.
+
+Tableau de bord ; évolution du classement ; graphiques par jour, semaine et mois ; comparaison de périodes ; statistiques par couleur, cadence, phase et ouverture (noms et codes issus du référentiel libre) ; temps de réflexion ; chaque chiffre accompagné de la taille de son échantillon.
+
+Terminée quand : chaque statistique est couverte par un test sur des données connues, et aucun chiffre ne s'affiche sans les données qui le fondent.
+
+## Phase 5 — Problèmes (L)
+
+Dépend de : Phases 1, 3, 2.
+
+Préparation du sous-ensemble de la base Lichess ; écran de résolution avec validation coup par coup, correction et variante ; classement interne du joueur ; modes (libre, série quotidienne, chronométré, par thème, par difficulté, révision des erreurs) ; historique des tentatives ; **exercices personnalisés** : positions de tes parties où une tactique a été manquée, retenues seulement si la solution est unique et vérifiée au profil approfondi.
+
+Terminée quand : un problème ne peut pas être validé par un mauvais coup ni refusé pour un bon ; chaque exercice personnalisé a une solution unique démontrée par le moteur ; les résultats sont enregistrés et relus après rechargement.
+
+## Phase 6 — Leçons et répétition espacée (L)
+
+Dépend de : Phases 1, 2.
+
+Format de fichier de leçon ; moteur de leçon (introduction, explication, démonstration, exercice, question, correction, résumé) ; bibliothèque par niveau et par thème ; progression ; répétition de variantes coup par coup avec indice, nouvel essai et replanification ; algorithme de répétition espacée ; import de ton propre répertoire d'ouvertures en PGN. Premières leçons originales, en petit nombre, relues une par une.
+
+Terminée quand : une leçon se suit de bout en bout, la progression est conservée, une variante ratée revient à l'échéance calculée (testé avec une horloge simulée), et la bibliothèque n'affiche que du contenu réellement écrit.
+
+## Phase 7 — Robots (M)
+
+Dépend de : Phases 3, 2.
+
+Partie complète contre le moteur (horloge, abandon, nulle, revanche) ; catalogue et fiches ; force réglée par les options du moteur ; dix personnalités définies par une configuration et une règle de choix parmi plusieurs coups candidats ; analyse de la partie ; statistiques contre chaque robot.
+
+Terminée quand : chaque personnalité se distingue des autres par un comportement mesuré sur un lot de parties automatiques (taux de captures, d'échecs, d'échanges, perte moyenne). Les niveaux affichés sont présentés comme indicatifs tant qu'ils ne sont pas étalonnés.
+
+## Phase 8 — Entraîneur (M)
+
+Dépend de : Phases 7, 3.
+
+Quatre modes d'assistance ; détection des menaces et des pièces en prise avant ton coup ; coups candidats ; indices en trois paliers (zone, pièce, coup) ; explication après le coup ; interventions activables ; bilan final. L'entraîneur ne joue jamais à ta place.
+
+Terminée quand : en mode autonome aucune aide n'apparaît ; chaque indice est exact au regard du moteur ; toute menace signalée est réelle.
+
+## Phase 9 — Intelligence pédagogique (M)
+
+Dépend de : Phases 4, 5, 6, 8.
+
+Profil du joueur alimenté par les analyses, les problèmes, les leçons et l'entraîneur ; faiblesses avec preuves chiffrées et niveau de confiance ; seuils d'échantillon en dessous desquels aucune conclusion n'est affichée ; recommandations croisées (une faiblesse mène à des problèmes ciblés et à une leçon, que l'entraîneur surveille ensuite) ; mesure des progrès dans le temps.
+
+Terminée quand : chaque recommandation affiche les données qui la justifient et sa confiance ; avec trop peu de parties, le profil dit qu'il ne sait pas ; le parcours complet « faiblesse détectée → exercices → leçon → progrès mesuré » est couvert par un test.
+
+## Phase 10 — Finalisation (M)
+
+Tests complets ; performance sur de gros volumes (milliers de parties, lots d'analyse, mémoire) ; autres navigateurs ; accessibilité ; sécurité ; sauvegarde et restauration ; vérification visuelle et fonctionnelle de chaque écran ; documentation à jour.
+
+Le projet n'est déclaré terminé que si les seize critères de réussite du cahier des charges sont remplis.
+
+---
+
+## En attente de ta part
+
+| # | Décision | Bloque |
+| --- | --- | --- |
+| Validation de la Phase 1 | essayer l'application (`npm run dev`), reprendre tes anciennes analyses | Phase 3 |
+| Enregistrement git | la Phase 1 n'est pas encore enregistrée (« commit ») sur la branche `phase-1` : j'attends ton accord | historique |
+| D6 | identité visuelle distincte de chess.com | Phase 2 |
+
+Décisions déjà prises (D1 à D5) : voir `PROJECT.md`.
+
+## Journal
+
+| Date | Événement |
+| --- | --- |
+| 2026-12-08 | Phase 0 réalisée : audit du code, tests de bout en bout, mesures moteur, tentative d'analyse Figma (fichier fourni vide). Cinq documents créés dans `docs/`. Aucun fichier applicatif modifié. |
+| 2026-12-08 | Phase 0 validée. Décisions : pile Vite + TypeScript + Preact + Vitest, Stockfish 19 lite en Phase 3, dépôt git local (commit `527f38c`), interface sans Figma, adresse d'origine non communiquée. |
+| 2026-12-08 | Phase 1 réalisée sur la branche `phase-1` : base locale, import PGN, sauvegarde, reprise des anciennes analyses, navigation par écrans. 57 tests unitaires et d'intégration, 50 vérifications de bout en bout, typage et construction sans erreur. En attente de validation. |

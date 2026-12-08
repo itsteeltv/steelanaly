@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exporter mes anciennes analyses</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font: 16px/1.6 system-ui, sans-serif; max-width: 42rem; margin: 3rem auto; padding: 0 1.25rem; background: #262522; color: #f4f4f4; }
+  button { font: inherit; font-weight: 700; padding: .6rem 1rem; border: 0; border-radius: 6px; background: #81b64c; color: #fff; cursor: pointer; }
+  button:disabled { opacity: .45; cursor: default; }
+  code { background: #0006; padding: .1em .4em; border-radius: 4px; }
+  .muted { color: #a8a6a3; }
+</style>
+</head>
+<body>
+<h1>Exporter mes anciennes analyses</h1>
+<p>Cette page autonome lit les analyses enregistrées par l'ancienne version de l'application <strong>à l'adresse depuis laquelle
+elle est ouverte</strong> (<code id="origin"></code>) et les place dans un fichier. Elle ne modifie et ne supprime rien.</p>
+<p id="count" role="status"></p>
+<p><button id="export" type="button">Télécharger le fichier d'export</button></p>
+<p class="muted">Ouvre ensuite la nouvelle application, écran <em>Paramètres</em>, « Reprendre depuis un fichier d'export ».
+Si le compteur affiche zéro, ce n'est pas la bonne adresse : ouvre cette page depuis l'adresse où tu utilisais l'ancienne application.</p>
+<script>
+  // Aucun module ni dépendance : cette page doit fonctionner depuis n'importe quel serveur de fichiers.
+  var entries = {};
+  for (var i = 0; i < localStorage.length; i++) {
+    var k = localStorage.key(i);
+    if (k.indexOf('sfa:') === 0) entries[k] = localStorage.getItem(k);
+  }
+  var n = Object.keys(entries).filter(function (k) { return k !== 'sfa:user'; }).length;
+  document.getElementById('origin').textContent = location.origin;
+  document.getElementById('count').textContent = n + (n > 1 ? ' analyses trouvées.' : ' analyse trouvée.');
+  var btn = document.getElementById('export');
+  btn.disabled = n === 0;
+  btn.onclick = function () {
+    var data = { format: 'sfa-localstorage', origin: location.origin, exportedAt: new Date().toISOString(), entries: entries };
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+    a.download = 'anciennes-analyses-' + new Date().toISOString().slice(0, 10) + '.json';
+    a.click();
+  };
+</script>
+</body>
+</html>
