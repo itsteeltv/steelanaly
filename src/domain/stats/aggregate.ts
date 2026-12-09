@@ -19,10 +19,18 @@ export function aggregate(games: Game[]): Aggregate {
 /** Score en pourcentage : une nulle vaut une demi-victoire. */
 export const scorePct = (t: Wld): number => (t.n ? 100 * (t.w + t.d / 2) / t.n : 0);
 
+// Rang d'une analyse : Stockfish 19 et suivants (seuls à renseigner `engineName`, et à comparer
+// le coup joué au meilleur dans la même recherche), puis non reprise, puis profondeur.
+const rank = (a: Analysis) => [a.engineName ? 1 : 0, a.legacy ? 0 : 1, a.depth];
+
 /** L'analyse à afficher pour une partie : moteur courant d'abord, puis la plus profonde. */
 export function pickBest(list: Analysis[]): Analysis | null {
-  return list.reduce<Analysis | null>((best, a) =>
-    !best || (!a.legacy && best.legacy) || (!a.legacy === !best.legacy && a.depth > best.depth) ? a : best, null);
+  const better = (a: Analysis, b: Analysis) => {
+    const x = rank(a), y = rank(b);
+    const i = x.findIndex((v, k) => v !== y[k]);
+    return i >= 0 && x[i] > y[i];
+  };
+  return list.reduce<Analysis | null>((best, a) => (!best || better(a, best) ? a : best), null);
 }
 
 /** Une partie est à jour si ce moteur l'a déjà analysée au moins à cette profondeur. */

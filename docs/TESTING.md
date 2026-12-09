@@ -1,30 +1,51 @@
 # TESTING — tests
 
-État au 8 décembre 2026 (fin de Phase 1).
+État au 9 décembre 2026 (Phase 3, étape 3c).
 
 ## Commandes
 
 | Commande | Ce qu'elle vérifie | Durée | Réseau |
 | --- | --- | --- | --- |
-| `npm test` | tests unitaires et d'intégration (Vitest) | ≈ 1 s | non |
+| `npm test` | tests unitaires, d'intégration et du moteur réel (Vitest) | ≈ 5 s | non |
 | `npm run check` | typage TypeScript strict | quelques secondes | non |
 | `npm run build` | typage puis construction de la version optimisée | quelques secondes | non |
+| `npm run calibrate` | calibrage de la classification sur le jeu de référence, avec le vrai moteur ; écrit `tests/calibration/report.md` | ≈ 15 à 20 min | non |
 | `npm run test:e2e` | l'application réelle dans Chrome, de bout en bout | 1 à 2 min | oui |
 
-Dernier passage (8 décembre 2026) : 57 tests unitaires et d'intégration réussis, typage sans erreur, construction réussie, 50 vérifications de bout en bout sur 50.
+Dernier passage (9 décembre 2026) : 116 tests unitaires, d'intégration et du moteur réussis, typage sans erreur, construction réussie, 52 vérifications de bout en bout sur 52, calibrage réussi (`CALIBRATION.md`).
 
 ## Tests unitaires — `tests/unit/`
 
 | Fichier | Objet |
 | --- | --- |
-| `metrics.test.ts` | conversion des scores, pourcentage de gain, classification, précision, phases, horloges, nom d'ouverture, cadence, synthèse d'une partie, fusion de synthèses, validation d'une synthèse externe, conseils |
+| `metrics.test.ts` | seuils des sept classes figés, règles des mats, précision par coup et par partie, conversion des scores, pourcentage de gain, classification, précision, phases, horloges, nom d'ouverture, cadence, synthèse d'une partie, fusion de synthèses, validation d'une synthèse externe, conseils |
 | `stats.test.ts` | agrégation des résultats, choix de l'analyse affichée, partie déjà analysée ou non |
 | `pgn.test.ts` | découpage d'un fichier PGN, point de vue, validation, coups illégaux, résultat absent, doublons, identifiants |
 | `chesscom.test.ts` | identifiant de partie, conversion d'une partie de l'API, mois à télécharger (mois calendaires, mois déjà faits) |
 
+## Jeu de référence et calibrage — `tests/reference/`, `tests/calibration/`
+
+`tests/reference/reference.ts` : 11 lignes théoriques d'ouverture, 5 miniatures dont certains coups ont une classe certaine (un coup qui mate ou force le mat est le meilleur ; un coup qui laisse un mat forcé dans une position non perdue est une gaffe), et 12 parties réelles publiques (`real-games.pgn`). `tests/unit/reference.test.ts` vérifie que chaque partie est légale et que chaque coup attendu existe.
+
+`npm run calibrate` analyse tout le jeu aux profils standard et approfondi et vérifie, pour les seuils de l'application : aucun coup théorique classé faute, aucun coup certain mal classé, et le seuil de stabilité (85 % de coups de même classe, 90 % des erreurs et gaffes confirmées). Il n'est pas lancé par `npm test` (trop long). Méthode et résultats : `docs/CALIBRATION.md`.
+
+## Tests du moteur — `tests/engine/engine.test.ts`
+
+Le vrai Stockfish 19 lite (paquet npm `stockfish`), chargé sous Node par `tests/engine/node-engine.ts`, à travers la même interface que le Worker de l'application.
+
+| Objet | Vérification |
+| --- | --- |
+| Protocole UCI | nom et réseau du moteur ; mat en un (coup, score avec distance, profondeur) ; recherche restreinte au coup joué ; interruption rapide, moteur réutilisable ensuite |
+| Groupe de moteurs | ordre de la file à priorités ; moteur bloqué remplacé et tâche relancée une fois ; échec après deux délais dépassés ; tâche annulée retirée de la file (ces trois derniers avec un faux moteur qui ne répond pas, seul moyen de provoquer un blocage) |
+| Analyse d'une partie | mat du berger : `3...Cf6` gaffe avec motif « mat », `4.Dxf7#` meilleur coup ; aucun « meilleur coup » avec une perte ; ligne théorique de l'Espagnole fermée sans aucune faute au profil standard ; interruption |
+| Cache et reprise | deuxième analyse entièrement relue du cache, sans tâche moteur et avec le même résultat ; clé indépendante des compteurs de coups ; un calcul plus profond sert un profil moins exigeant, pas l'inverse ; une analyse interrompue reprend exactement les demi-coups déjà écrits. Contrôle par mutation : lecture du cache désactivée, puis règle de profondeur supprimée, chaque fois un test échoue |
+| Fichiers servis | `public/engine/` identique au paquet installé |
+
+Les résultats du moteur dépendent du plafond de temps, donc de la machine. Les vérifications portent sur des écarts nets (mat, ligne théorique) pour ne pas dépendre de la vitesse.
+
 ## Tests d'intégration — `tests/integration/data.test.ts`
 
-Sur une vraie implémentation d'IndexedDB en mémoire (`fake-indexeddb`), une base neuve par test : enregistrement et relecture des parties, séparation fiche / coups, réglages, lecture, conversion et migration des anciennes analyses (y compris entrées invalides et relance), sauvegarde et restauration (aller-retour, non-écrasement, fichiers refusés sans écriture partielle), synchronisation chess.com avec un réseau simulé.
+Sur une vraie implémentation d'IndexedDB en mémoire (`fake-indexeddb`), une base neuve par test : passage d'une base version 1 à la version 2 sans perte, cache de positions (par moteur et par coup, absent de la sauvegarde), enregistrement et relecture des parties, séparation fiche / coups, réglages, lecture, conversion et migration des anciennes analyses (y compris entrées invalides et relance), sauvegarde et restauration (aller-retour, non-écrasement, fichiers refusés sans écriture partielle), synchronisation chess.com avec un réseau simulé.
 
 Le réseau est le seul élément simulé (fonction `fetchJson` injectée). Le reste est le code réel.
 
@@ -32,7 +53,7 @@ Le réseau est le seul élément simulé (fonction `fetchJson` injectée). Le re
 
 Un script Node sans dépendance supplémentaire : il démarre l'application avec Vite, lance Chrome sans fenêtre et le pilote par le protocole DevTools. Il utilise le vrai moteur et la vraie API chess.com.
 
-Parcours vérifiés : états vides, adresse inconnue, pseudo inexistant, synchronisation, persistance après rechargement et sans accès à chess.com, statistiques, filtres, analyse d'une partie, non-recalcul, vue d'une partie (boutons, clavier, retournement, clic sur un coup), interruption d'une analyse et navigation pendant l'analyse, import PGN (valide, illégal, doublon), détection et reprise d'anciennes analyses, sauvegarde et restauration, outil d'export autonome, affichage mobile, absence d'erreur dans la console.
+Parcours vérifiés : états vides, adresse inconnue, pseudo inexistant, synchronisation, persistance après rechargement et sans accès à chess.com, statistiques, filtres, analyse d'une partie, non-recalcul, vue d'une partie (boutons, clavier, retournement, clic sur un coup), interruption d'une analyse et navigation pendant l'analyse, reprise après rechargement, import PGN (valide, illégal, doublon), détection et reprise d'anciennes analyses, sauvegarde et restauration, outil d'export autonome, affichage mobile, absence d'erreur dans la console.
 
 Réglages :
 
@@ -53,5 +74,5 @@ Ce test dépend du réseau et de l'activité du compte choisi : un échec peut v
 
 - Les composants d'écran n'ont pas de tests unitaires : ils sont couverts par le test de bout en bout.
 - Firefox et Safari ne sont pas testés automatiquement.
-- La qualité des évaluations du moteur n'est pas testée : c'est l'objet de la Phase 3 (positions de référence).
+- La qualité de la classification n'est vérifiée que sur trois parties courtes ; le jeu de parties de référence et le calibrage des seuils viennent en 3c.
 - Accessibilité : pas de contrôle automatique (Phase 2).

@@ -70,7 +70,11 @@ Les valeurs sont des points de départ à calibrer en Phase 3. La profondeur est
 
 Le moteur lite mono-thread (1,8 Mo) fonctionne sur n'importe quel hébergement statique. Les variantes multi-thread exigent deux en-têtes HTTP d'isolation que le serveur de développement peut envoyer ; elles restent une option, car lancer plusieurs moteurs mono-thread en parallèle donne déjà l'essentiel du gain sur une machine à 16 cœurs.
 
+**Réalisé (étape 3a)** : profils rapide, standard, approfondi et personnalisé, avec les valeurs ci-dessus (`src/engine/analyze.ts`). Le profil Expert viendra en 3e.
+
 ### 4.2 Service d'analyse
+
+**Réalisé (étape 3a)** : groupe de Workers, file à priorités, annulation, délais, redémarrage (`src/engine/uci.ts`, sans dépendance au navigateur, testé sous Node avec le vrai moteur ; `src/engine/engine.ts` crée les Workers). Cache de positions et reprise sans recalcul : faits en 3b (`positions` dans la base, voir `DATABASE.md`). Comparaison dans la même position : recherche normale, puis, si le moteur préfère un autre coup, recherche restreinte au coup joué (`searchmoves`), mêmes limites.
 
 - **Groupe de Workers** : plusieurs moteurs lite en parallèle (nombre réglable, par défaut la moitié des cœurs, plafonné), chacun traitant une position à la fois.
 - **File d'attente à priorités** : position affichée à l'écran, puis partie ouverte, puis lot en arrière-plan.
@@ -86,21 +90,23 @@ Le moteur lite mono-thread (1,8 Mo) fonctionne sur n'importe quel hébergement s
 - Aucune option faussant l'évaluation n'est active (le `Contempt` du moteur actuel disparaît avec lui).
 - Chaque analyse porte le nom du moteur, sa version, son réseau, le profil et la profondeur atteinte.
 
-### 4.4 Classification en sept classes (proposition)
+### 4.4 Classification en sept classes (calibrée le 9 décembre 2026)
 
-Mesure : perte de probabilité de gain entre le meilleur coup et le coup joué, en points de pourcentage.
+Mesure : perte de probabilité de gain entre le meilleur coup et le coup joué, en points de pourcentage, les deux issus de la même recherche. Probabilité de gain : formule de Lichess (constante -0,00368208, centipions bornés à ±1000), identique à celle déjà employée.
 
-| Classe | Règle proposée |
+| Classe | Règle |
 | --- | --- |
-| Meilleur coup | premier choix du moteur, ou perte inférieure à 0,5 |
-| Excellent coup | perte inférieure à 1,5 |
-| Bon coup | perte inférieure à 3 |
-| Coup correct | perte inférieure à 5 |
+| Meilleur coup | premier choix du moteur, ou perte inférieure à 2 |
+| Excellent coup | de 2 à 3 |
+| Bon coup | de 3 à 4 |
+| Coup correct | de 4 à 5 |
 | Imprécision | de 5 à 10 |
-| Erreur | de 10 à 20 |
-| Gaffe | 20 ou plus |
+| Erreur | de 10 à 15 |
+| Gaffe | 15 ou plus |
 
-Les trois seuils de faute sont ceux de l'application actuelle, pour ne pas changer le sens des analyses déjà faites ; les nouvelles classes subdivisent la zone « correct ». Ces seuils seront calibrés en Phase 3 sur un jeu de parties de référence et figés par des tests.
+Mats : un mat forcé laissé à l'adversaire ou un mat forcé perdu suit les règles de Lichess (gaffe, ramenée à erreur ou imprécision si la position était déjà très mauvaise, ou reste très bonne). Méthode, sources et mesures : `CALIBRATION.md`. Les valeurs sont figées par `tests/unit/metrics.test.ts`.
+
+Précision d'une partie : calcul de Lichess (moyenne de la moyenne pondérée par la volatilité et de la moyenne harmonique des précisions par coup), avec une différence : la perte de chaque coup vient de la comparaison dans la même recherche, et non de deux positions évaluées séparément.
 
 ### 4.5 Explications
 

@@ -32,11 +32,72 @@ describe('classification', () => {
     expect(M.classify(35, true)).toBe('meilleur');
   });
 
-  test('les seuils sont 5, 10 et 20 points de probabilité de gain', () => {
-    expect(M.classify(25, false)).toBe('gaffe');
+  test('seuils calibrés, figés : fautes à 5, 10 et 15 points de probabilité de gain (Lichess)', () => {
+    expect(M.classify(15, false)).toBe('gaffe');
+    expect(M.classify(14.9, false)).toBe('erreur');
     expect(M.classify(10, false)).toBe('erreur');
+    expect(M.classify(9.9, false)).toBe('imprecision');
     expect(M.classify(5, false)).toBe('imprecision');
     expect(M.classify(4.9, false)).toBe('bon');
+  });
+
+  test('seuils calibrés, figés : zone sans faute subdivisée à 2, 3 et 4 points', () => {
+    expect(M.classify(1.9, false)).toBe('meilleur');
+    expect(M.classify(2, false)).toBe('excellent');
+    expect(M.classify(3, false)).toBe('bien');
+    expect(M.classify(4, false)).toBe('bon');
+    expect(Object.keys(M.TAGS)).toHaveLength(7);
+  });
+
+  test('passage au point de vue des blancs : signe inversé quand les noirs ont le trait, distance du mat conservée', () => {
+    expect(M.toWhite({ cp: 30 }, 'w')).toEqual({ cp: 30 });
+    expect(M.toWhite({ cp: 30 }, 'b')).toEqual({ cp: -30 });
+    expect(M.toWhite({ mate: 3 }, 'b')).toEqual({ mate: -3 });
+    expect(M.toWhite(null, 'b')).toBeNull();
+  });
+
+  test('mats, règles de Lichess : laisser un mat forcé', () => {
+    // MateCreated : gaffe, sauf position déjà très mauvaise (< -7 : erreur ; < -9,99 : imprécision)
+    expect(M.mateJudgement({ cp: 50 }, { mate: -1 })).toBe('gaffe');
+    expect(M.mateJudgement({ cp: -800 }, { mate: -3 })).toBe('erreur');
+    expect(M.mateJudgement({ cp: -1200 }, { mate: -3 })).toBe('imprecision');
+  });
+
+  test('mats, règles de Lichess : rater un mat forcé', () => {
+    // MateLost : gaffe, sauf si l'on reste très gagnant (> 7 : erreur ; > 9,99 : imprécision)
+    expect(M.mateJudgement({ mate: 2 }, { cp: 300 })).toBe('gaffe');
+    expect(M.mateJudgement({ mate: 2 }, { cp: 800 })).toBe('erreur');
+    expect(M.mateJudgement({ mate: 2 }, { cp: 1500 })).toBe('imprecision');
+    expect(M.mateJudgement({ mate: 2 }, { mate: -4 })).toBe('gaffe');
+  });
+
+  test('mats : un mat plus lent, ou un écart sans mat, ne relèvent pas de ces règles', () => {
+    expect(M.mateJudgement({ mate: 2 }, { mate: 5 })).toBeNull();
+    expect(M.mateJudgement({ cp: 40 }, { cp: -300 })).toBeNull();
+    expect(M.mateJudgement({ mate: -2 }, { mate: -1 })).toBeNull();
+  });
+
+  test('précision d\'un coup : formule de Lichess, 100 sans perte, bornée à [0, 100]', () => {
+    expect(M.moveAccuracy(60, 60)).toBe(100);
+    expect(M.moveAccuracy(60, 70)).toBe(100);
+    expect(M.moveAccuracy(60, 50)).toBeCloseTo(103.1668100711649 * Math.exp(-0.04354415386753951 * 10) - 3.166924740191411 + 1, 10);
+    expect(M.moveAccuracy(100, 0)).toBe(0);
+  });
+
+  test('précision d\'une partie : moyenne de la moyenne pondérée par la volatilité et de la moyenne harmonique', () => {
+    // Trois coups parfaits des blancs, puis une gaffe des noirs : les noirs perdent en précision, pas les blancs.
+    const wins = [50, 50, 50, 50, 90];
+    const acc = M.gameAccuracy(wins);
+    expect(acc.w).toBe(100);
+    const a = [100, M.moveAccuracy(50, 10)];           // coups des noirs, de leur point de vue
+    const harmonic = 2 / (1 / 100 + 1 / Math.max(1, a[1]));
+    // fenêtre de 2 positions : écarts-types 0, 0, 0, 20 bornés à [0,5 ; 12]
+    const weighted = (a[0] * 0.5 + a[1] * 12) / (0.5 + 12);
+    expect(acc.b).toBeCloseTo((weighted + harmonic) / 2, 10);
+  });
+
+  test('précision : une partie sans coup d\'une couleur ne donne rien pour elle', () => {
+    expect(M.gameAccuracy([50, 55]).b).toBeNull();
   });
 
   test('la précision décroît avec la perte moyenne et reste entre 0 et 100', () => {
@@ -125,7 +186,9 @@ describe('synthèse d\'une partie', () => {
     expect(merged.motifs).toEqual(whole.motifs);
     expect(merged.phases).toEqual(whole.phases);
     expect(merged.acpl).toBe(whole.acpl);
-    expect(merged.accuracy).toBeCloseTo(whole.accuracy, 9);
+    // La précision est calculée par partie : la fusion en fait la moyenne pondérée par les coups.
+    const [sa, sb] = [M.summarize(a, 'w'), M.summarize(b, 'w')];
+    expect(merged.accuracy).toBeCloseTo((sa.accuracy * sa.moves + sb.accuracy * sb.moves) / (sa.moves + sb.moves), 9);
     expect(merged.fastBad).toBe(whole.fastBad);
   });
 });
@@ -134,6 +197,16 @@ describe("validation d'une synthèse venue de l'extérieur", () => {
   test("une synthèse produite par l'application est acceptée", () => {
     expect(M.isSummary(M.summarize([ply({ tag: 'gaffe', wpLoss: 30 })], 'w'))).toBe(true);
     expect(M.isSummary(JSON.parse(JSON.stringify(M.summarize([], 'w'))))).toBe(true);
+  });
+
+  test('une synthèse antérieure aux sept classes reste acceptée et se fusionne sans valeur manquante', () => {
+    const old = M.summarize([ply({ tag: 'gaffe', wpLoss: 30 })], 'w');
+    const { excellent: _e, bien: _b, ...counts5 } = old.counts;
+    const s5 = { ...old, counts: counts5 };
+    expect(M.isSummary(s5)).toBe(true);
+    const merged = M.mergeSummaries([s5 as never, old]);
+    expect(merged.counts.excellent).toBe(0);
+    expect(merged.counts.gaffe).toBe(2);
   });
 
   test("un objet incomplet ou d'un autre type est refusé", () => {

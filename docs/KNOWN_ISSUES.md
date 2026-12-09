@@ -1,23 +1,26 @@
 # KNOWN_ISSUES — défauts connus et limites
 
-État au 8 décembre 2026 (fin de Phase 1). Les références `P0-1`, `R-3`… renvoient à `AUDIT.md` §8.
+État au 9 décembre 2026 (Phase 3, étape 3c). Les références `P0-1`, `R-3`… renvoient à `AUDIT.md` §8.
 
 ## Fiabilité de l'analyse — à corriger en Phase 3
 
-La Phase 1 n'a pas touché au moteur ni à la classification : ce qui suit est inchangé depuis l'audit, et l'application le signale à l'écran Parties.
+Le moteur a été remplacé à l'étape 3a. Reste :
 
-| # | Défaut | Effet visible |
-| --- | --- | --- |
-| P0-1 | Moteur de 2019, évaluations biaisées en faveur du camp au trait (`Contempt 24`) | fautes signalées à tort, surtout dans l'ouverture ; précision sous-estimée |
-| P0-2 | L'évaluation avant et après un coup vient de deux recherches indépendantes | un coup classé « meilleur » peut afficher une forte perte. Vu au dernier test : « 73. d6 ★ +1,46 → +0,09 » parmi les coups les plus coûteux |
-| R-1 | Détection du motif d'erreur par une heuristique grossière | « matériel en prise » peut désigner un simple échange |
-| R-2 | Les textes « Pourquoi » affirment des causes psychologiques non vérifiables | conseils à prendre comme des pistes, pas comme un diagnostic |
-| R-3 | Conseils globaux sans taille d'échantillon minimale | une tendance peut être annoncée sur trois parties |
-| R-4 à R-7 | Cinq classes de coups au lieu de sept, précision calculée sur la moyenne de la partie, phases grossières, scores bornés à ±10 | voir l'audit |
-| P1-5 | Un seul Worker, pas de délai maximal ni de reprise sur erreur | si le moteur plante, l'analyse reste bloquée : recharger la page (rien n'est perdu, les analyses terminées sont enregistrées une à une) |
-| P1-6 | Le moteur est téléchargé depuis un CDN à chaque session | **l'analyse demande une connexion**. La consultation des parties et des analyses déjà faites fonctionne hors ligne |
+| # | Défaut | Effet visible | Prévu |
+| --- | --- | --- | --- |
+| Reproductibilité | chaque profil plafonne le temps par recherche : la profondeur atteinte dépend de la machine et de sa charge (elle est affichée), et deux analyses de la même partie peuvent différer sur des coups limites. Mesuré : voir `CALIBRATION.md` | un coup proche d'une frontière peut changer de classe d'une analyse à l'autre | — (contrepartie d'une durée d'analyse maîtrisée) |
+| Profil standard | il n'atteint en moyenne qu'environ 14 des 16 demi-coups visés avec 4 moteurs | légèrement moins fiable que son nom ne le laisse croire ; la profondeur est affichée | à revoir si besoin |
+| Classes sans faute | « meilleur » couvre tout coup à moins de 2 points du premier choix du moteur ; excellent, bon coup et correct se partagent la bande de 2 à 5 points, où le moteur lui-même hésite | ces trois classes renseignent peu ; seules les fautes alimentent statistiques et conseils | décision du 9 décembre 2026 |
+| Taille du cache | le cache de positions n'est jamais purgé : quelques centaines d'octets par demi-coup, soit quelques Mo pour des milliers de parties | aucun aujourd'hui | Phase 10 (purge et indicateur d'espace) |
+| R-1 | détection du motif d'erreur par une heuristique grossière | « matériel en prise » peut désigner un simple échange | 3d |
+| R-2 | les textes « Pourquoi » affirment des causes psychologiques non vérifiables | conseils à prendre comme des pistes, pas comme un diagnostic | 3d |
+| R-3 | conseils globaux sans taille d'échantillon minimale | une tendance peut être annoncée sur trois parties | 9 |
+| R-6 | phases grossières | voir l'audit | 4 |
+| Précision mélangée | la précision des analyses de l'ancien moteur garde l'ancienne formule ; la synthèse de plusieurs parties peut mêler les deux tant qu'elles ne sont pas ré-analysées | écart de quelques points | 3e (ré-analyse par lot) |
+| Profil Expert | moteur complet (94 Mo) non proposé | — | 3e |
+| Anciennes analyses | celles de l'ancien moteur restent affichées tant que la partie n'est pas ré-analysée, avec un avertissement ; pas encore de ré-analyse par lot | — | 3e |
 
-Conséquence : les analyses faites aujourd'hui, comme celles reprises de l'ancienne version, seront à refaire après la Phase 3. Elles restent conservées.
+Les analyses de l'ancien moteur (reprises ou faites en Phase 1) sont conservées et restent lisibles.
 
 ## Limites de la Phase 1
 
@@ -32,8 +35,14 @@ Conséquence : les analyses faites aujourd'hui, comme celles reprises de l'ancie
 | Stockage plein | l'écriture échoue avec le message du navigateur, sans rien effacer ; pas encore de message dédié ni d'indicateur d'espace | Phase 10 |
 | Apparence | l'interface d'origine est conservée, y compris sa palette proche de celle de chess.com (L-1) et son thème sombre unique (A-2) | Phase 2 |
 | Accessibilité | les coups de la liste et les « coups les plus coûteux » se cliquent mais ne reçoivent pas le focus clavier (les flèches gauche et droite parcourent la partie) ; pièces en caractères Unicode | Phase 2 |
-| Sécurité | pas de politique de sécurité de contenu (S-3) | Phase 10, avec le moteur embarqué |
+| Sécurité | pas de politique de sécurité de contenu (S-3) | Phase 10 |
 | Navigateurs | vérifié automatiquement sur Chrome uniquement | Phase 10 |
+
+## Corrigé en Phase 3
+
+Étape 3a : P0-1, P0-2, P1-5, P1-6, R-7, R-4 en partie. Étape 3b : reprise d'une analyse interrompue, cache de positions. Étape 3c : R-4 (seuils calibrés et figés), R-5 (précision calculée comme Lichess) (voir `CHANGELOG.md`).
+
+Correction de l'audit : R-5 affirmait que les seuils de Lichess étaient de 10 / 20 / 30 points, deux fois moins sévères que ceux de l'application. C'est faux : Lichess compte 0,1 / 0,2 / 0,3 sur une échelle de -1 à 1, soit 5 / 10 / 15 points de probabilité de gain (source lue le 9 décembre 2026, voir `CALIBRATION.md`). `AUDIT.md` est conservé tel quel.
 
 ## Corrigé en Phase 1
 

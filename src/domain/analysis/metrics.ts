@@ -8,8 +8,11 @@ export const DRAWS = new Set([
   'stalemate', 'insufficient', '50move', 'repetition', 'agreed', 'timevsinsufficient',
 ]);
 
+// Dans l'ordre, de la meilleure à la pire.
 export const TAGS: Record<Tag, { label: string; sym: string }> = {
   meilleur:    { label: 'Meilleur coup', sym: '★' },
+  excellent:   { label: 'Excellent',     sym: '' },
+  bien:        { label: 'Bon coup',      sym: '' },
   bon:         { label: 'Correct',       sym: '' },
   imprecision: { label: 'Imprécision',   sym: '?!' },
   erreur:      { label: 'Erreur',        sym: '?' },
@@ -48,6 +51,12 @@ export const MOTIFS: Record<Motif, { label: string; why: string; how: string }> 
   },
 };
 
+/** Score du camp au trait -> score du point de vue des blancs. */
+export function toWhite(score: Score | null, turn: Color): Score | null {
+  if (!score || turn === 'w') return score;
+  return score.mate !== undefined ? { mate: -score.mate } : { cp: -score.cp };
+}
+
 // Score UCI (du point de vue du joueur au trait) -> centipawns bornés.
 export function scoreToCp(score: Score | null | undefined): number {
   if (!score) return 0;
@@ -58,14 +67,101 @@ export function scoreToCp(score: Score | null | undefined): number {
 // Probabilité de gain (%) pour le joueur au trait (formule Lichess).
 export const winPct = (cp: number): number => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1);
 
-// `isBest` testé en premier : dans une position perdue, le meilleur coup perd
-// quand même de la proba de gain et ne doit pas être étiqueté "gaffe".
-export function classify(wpLoss: number, isBest: boolean): Tag {
+/** Perte de probabilité de gain (points de %) à partir de laquelle un coup tombe dans chaque classe. */
+export interface Thresholds { excellent: number; bien: number; bon: number; imprecision: number; erreur: number; gaffe: number }
+
+// Seuils calibrés le 9 décembre 2026 (docs/CALIBRATION.md) : fautes à 5 / 10 / 15 points comme
+// Lichess (0,1 / 0,2 / 0,3 de « winning chances », Advice.scala) ; bornes des classes sans faute
+// élargies à 2 / 3 / 4 points pour tenir le seuil de stabilité. Figés par tests/unit/metrics.test.ts.
+export const THRESHOLDS: Thresholds = { excellent: 2, bien: 3, bon: 4, imprecision: 5, erreur: 10, gaffe: 15 };
+
+// `wpLoss` = perte de probabilité de gain entre le meilleur coup et le coup joué (points de %).
+// `isBest` (premier choix du moteur) testé en premier : dans une position perdue, le meilleur
+// coup perd quand même de la proba de gain et ne doit pas être étiqueté "gaffe".
+export function classify(wpLoss: number, isBest: boolean, t: Thresholds = THRESHOLDS): Tag {
+  if (isBest || wpLoss < t.excellent) return 'meilleur';
+  if (wpLoss >= t.gaffe) return 'gaffe';
+  if (wpLoss >= t.erreur) return 'erreur';
+  if (wpLoss >= t.imprecision) return 'imprecision';
+  if (wpLoss >= t.bon) return 'bon';
+  if (wpLoss >= t.bien) return 'bien';
+  return 'excellent';
+}
+
+/**
+ * Classe d'un coup : un mat créé ou perdu suit les règles de Lichess (`mateJudgement`), sinon la
+ * perte de probabilité de gain. Scores du point de vue du joueur, issus de la même recherche.
+ */
+export function classifyMove(wpLoss: number, isBest: boolean, best: Score | null, played: Score | null, t: Thresholds = THRESHOLDS): Tag {
   if (isBest) return 'meilleur';
-  if (wpLoss >= 20) return 'gaffe';
-  if (wpLoss >= 10) return 'erreur';
-  if (wpLoss >= 5) return 'imprecision';
-  return 'bon';
+  return mateJudgement(best, played) ?? classify(wpLoss, false, t);
+}
+
+/**
+ * Règles de Lichess pour les mats (lila, modules/tree/src/main/Advice.scala, `MateAdvice`), lues
+ * le 9 décembre 2026. `best` et `played` : scores du meilleur coup et du coup joué, du point de vue
+ * du joueur qui joue. `null` : pas de mat perdu ni créé, la perte de probabilité de gain décide.
+ */
+export function mateJudgement(best: Score | null, played: Score | null): Tag | null {
+  if (!best || !played) return null;
+  const cpOrZero = (s: Score) => s.mate !== undefined ? 0 : s.cp;
+  // MateCreated : on passait d'une éval sans mat à un mat contre soi.
+  if (best.mate === undefined && played.mate !== undefined && played.mate < 0) {
+    const prev = cpOrZero(best);
+    return prev < -999 ? 'imprecision' : prev < -700 ? 'erreur' : 'gaffe';
+  }
+  // MateLost : on avait un mat forcé et on ne l'a plus.
+  if (best.mate !== undefined && best.mate > 0 && (played.mate === undefined || played.mate < 0)) {
+    const now = cpOrZero(played);
+    return now > 999 ? 'imprecision' : now > 700 ? 'erreur' : 'gaffe';
+  }
+  return null;
+}
+
+/**
+ * Précision d'un coup à partir des probabilités de gain avant et après, du point de vue du joueur
+ * (lila, modules/analyse/src/main/AccuracyPercent.scala, `fromWinPercents`, avec son bonus de +1).
+ */
+export function moveAccuracy(before: number, after: number): number {
+  if (after >= before) return 100;
+  const raw = 103.1668100711649 * Math.exp(-0.04354415386753951 * (before - after)) - 3.166924740191411 + 1;
+  return Math.max(0, Math.min(100, raw));
+}
+
+const stdDev = (a: number[]) => {
+  const m = a.reduce((x, y) => x + y, 0) / a.length;
+  return Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / a.length);   // variance de population
+};
+
+/**
+ * Précision d'une partie pour chaque couleur, calcul de Lichess (`gameAccuracy`) : moyenne de la
+ * moyenne pondérée par la volatilité et de la moyenne harmonique des précisions par coup.
+ * `wins` : probabilité de gain des blancs (0-100) pour chaque position, de la position de départ
+ * à la position finale ; les blancs jouent le premier coup. `null` : aucun coup de cette couleur.
+ * `accs` : précision de chaque coup si elle est connue autrement (l'application la tire de la
+ * comparaison meilleur coup / coup joué dans la même recherche) ; sinon déduite de `wins`.
+ */
+export function gameAccuracy(wins: number[], accs?: number[]): Record<Color, number | null> {
+  const ws = Math.max(2, Math.min(8, Math.floor((wins.length - 1) / 10)));
+  const windows = [
+    ...Array.from({ length: Math.max(0, Math.min(ws, wins.length) - 2) }, () => wins.slice(0, ws)),
+    ...Array.from({ length: Math.max(1, wins.length - ws + 1) }, (_, i) => wins.slice(i, i + ws)),
+  ];
+  const moves: Record<Color, { acc: number; w: number }[]> = { w: [], b: [] };
+  for (let i = 0; i + 1 < wins.length; i++) {
+    const color: Color = i % 2 === 0 ? 'w' : 'b';
+    const [p, n] = [wins[i], wins[i + 1]];
+    const acc = accs?.[i] ?? (color === 'w' ? moveAccuracy(p, n) : moveAccuracy(100 - p, 100 - n));
+    moves[color].push({ acc, w: Math.max(0.5, Math.min(12, stdDev(windows[i]))) });
+  }
+  const of = (c: Color) => {
+    const m = moves[c];
+    if (!m.length) return null;
+    const weighted = m.reduce((x, y) => x + y.acc * y.w, 0) / m.reduce((x, y) => x + y.w, 0);
+    const harmonic = m.length / m.reduce((x, y) => x + 1 / Math.max(1, y.acc), 0);
+    return (weighted + harmonic) / 2;
+  };
+  return { w: of('w'), b: of('b') };
 }
 
 // Précision % à partir de la perte moyenne de proba de gain (formule Lichess).
@@ -109,7 +205,7 @@ const blankPhase = (): PhaseStat => ({ n: 0, cpLoss: 0, bad: 0, acpl: 0 });
 // `plies` = demi-coups analysés ; `color` = 'w'|'b' (le joueur étudié).
 export function summarize(plies: Ply[], color: Color): Summary {
   const mine = plies.filter(p => p.color === color);
-  const counts: Record<Tag, number> = { meilleur: 0, bon: 0, imprecision: 0, erreur: 0, gaffe: 0 };
+  const counts = Object.fromEntries(Object.keys(TAGS).map(t => [t, 0])) as Record<Tag, number>;
   const motifs: Record<Motif, number> = { prise: 0, mat: 0, mat_manque: 0, gain_manque: 0 };
   const phases: Record<Phase, PhaseStat> = { ouverture: blankPhase(), milieu: blankPhase(), finale: blankPhase() };
   let cpLoss = 0, wpLoss = 0, fast = 0, fastBad = 0, peak = -MATE_CP;
@@ -137,24 +233,43 @@ export function summarize(plies: Ply[], color: Color): Summary {
     moves: mine.length, counts, motifs, phases,
     acpl: Math.round(cpLoss / n),
     avgWpLoss: wpLoss / n,
-    accuracy: accuracy(wpLoss / n),
+    accuracy: plyAccuracy(plies, color),
     fast, fastBad, peak,
     worst: mine.slice().sort((a, b) => b.wpLoss - a.wpLoss).filter(p => p.wpLoss >= 5).slice(0, 5),
   };
+}
+
+const whiteWin = (cp: number, c: Color) => (c === 'w' ? winPct(cp) : 100 - winPct(cp));
+
+/**
+ * Précision d'une partie analysée (calcul de Lichess, voir `gameAccuracy`). Si les demi-coups ne
+ * forment pas une partie complète depuis un coup blanc, repli sur la formule de la perte moyenne.
+ */
+function plyAccuracy(plies: Ply[], color: Color): number {
+  const mine = plies.filter(p => p.color === color);
+  if (!mine.length) return accuracy(0);
+  if (plies.some((p, i) => p.color !== (i % 2 === 0 ? 'w' : 'b')))
+    return accuracy(mine.reduce((x, p) => x + p.wpLoss, 0) / mine.length);
+  const last = plies[plies.length - 1];
+  const wins = [...plies.map(p => whiteWin(p.cpBefore, p.color)), whiteWin(last.cpAfter, last.color)];
+  const accs = plies.map(p => moveAccuracy(winPct(p.cpBefore), winPct(p.cpAfter)));
+  return gameAccuracy(wins, accs)[color]!;
 }
 
 // Synthèse de plusieurs parties à partir de leurs synthèses, sans relire les coups :
 // toutes les grandeurs de summarize() sont des sommes (ou s'en déduisent).
 export function mergeSummaries(list: Summary[]): Summary {
   const out = summarize([], 'w');
-  let wpLoss = 0, cpLoss = 0;
+  let wpLoss = 0, cpLoss = 0, accSum = 0;
   for (const s of list) {
+    accSum += s.accuracy * s.moves;
     out.moves += s.moves;
     out.fast += s.fast;
     out.fastBad += s.fastBad;
     out.peak = Math.max(out.peak, s.peak);
     wpLoss += s.avgWpLoss * s.moves;
-    for (const k of Object.keys(out.counts) as Tag[]) out.counts[k] += s.counts[k];
+    // `?? 0` : une synthèse à cinq classes n'a ni `excellent` ni `bien`.
+    for (const k of Object.keys(out.counts) as Tag[]) out.counts[k] += s.counts[k] ?? 0;
     for (const k of Object.keys(out.motifs) as Motif[]) out.motifs[k] += s.motifs[k];
     for (const k of Object.keys(out.phases) as Phase[]) {
       out.phases[k].n += s.phases[k].n;
@@ -169,7 +284,8 @@ export function mergeSummaries(list: Summary[]): Summary {
   const n = out.moves || 1;
   out.acpl = Math.round(cpLoss / n);
   out.avgWpLoss = wpLoss / n;
-  out.accuracy = accuracy(wpLoss / n);
+  // Moyenne des précisions des parties, pondérée par leur nombre de coups.
+  out.accuracy = out.moves ? accSum / out.moves : accuracy(0);
   return out;
 }
 
@@ -339,7 +455,7 @@ export function isPly(p: unknown): p is Ply {
 export function isSummary(s: unknown): s is Summary {
   const q = s as Summary | null;
   return !!q && [q.moves, q.acpl, q.avgWpLoss, q.accuracy, q.fast, q.fastBad, q.peak].every(num) &&
-    !!q.counts && (Object.keys(TAGS) as Tag[]).every(t => num(q.counts[t])) &&
+    !!q.counts && (Object.keys(TAGS) as Tag[]).every(t => num(q.counts[t]) || (q.counts[t] === undefined && (t === 'excellent' || t === 'bien'))) &&
     !!q.motifs && (Object.keys(MOTIFS) as Motif[]).every(m => num(q.motifs[m])) &&
     !!q.phases && PHASES.every(ph => !!q.phases[ph] && [q.phases[ph].n, q.phases[ph].cpLoss, q.phases[ph].bad, q.phases[ph].acpl].every(num)) &&
     Array.isArray(q.worst) && q.worst.every(isPly);

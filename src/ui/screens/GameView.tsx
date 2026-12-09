@@ -5,8 +5,8 @@ import * as M from '../../domain/analysis/metrics';
 import { pickBest } from '../../domain/stats/aggregate';
 import type { Ply } from '../../domain/types';
 import { getAnalysesFor, getGame, getPlies } from '../../data/db';
-import { AdviceList, Board, Card, Empty, Loading, RES, fmtCp, frDate } from '../components';
-import { batch, depth, runBatch, upToDate, useData } from '../store';
+import { AdviceList, Board, Card, Empty, Loading, RES, fmtCp, fmtScore, frDate } from '../components';
+import { batch, label, profile, runBatch, upToDate, useData } from '../store';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
@@ -20,7 +20,7 @@ export function GameView({ id }: { id: string }) {
   }, [id]);
   const game = data?.game ?? null;
   const b = batch.use();
-  const d = depth.use();
+  const pr = profile.use();
 
   const hist = useMemo(() => {
     if (!game) return [];
@@ -62,7 +62,9 @@ export function GameView({ id }: { id: string }) {
   const move = i >= 0 ? hist[i] : null;
   const p: Ply | null = plies && i >= 0 ? plies[i] ?? null : null;
   const fen = move ? move.after : hist[0]?.before ?? START;
-  const cpWhite = p ? (p.color === 'w' ? p.cpAfter : -p.cpAfter) : 0;
+  // Éval après le coup, point de vue des blancs. Ancien moteur : déduite de `cpAfter`.
+  const after = (q: Ply) => q.evPlayed !== undefined ? fmtScore(q.evPlayed) : fmtCp(q.color === 'w' ? q.cpAfter : -q.cpAfter);
+  const cpWhite = p ? (p.evPlayed !== undefined ? M.scoreToCp(p.evPlayed) : p.color === 'w' ? p.cpAfter : -p.cpAfter) : 0;
   const head = (q: Ply) => q.moveNo + (q.color === 'w' ? '. ' : '... ') + q.san;
   const motif = p?.threat ? M.MOTIFS[p.threat] : null;
 
@@ -70,9 +72,8 @@ export function GameView({ id }: { id: string }) {
     if (k >= hist.length) return <td />;
     const q = plies?.[k];
     return <td class={'san' + (q ? ' t-' + q.tag : '')} data-ply={k + 1} onClick={() => goTo(k + 1)}>
-      {hist[k].san}{q && q.tag !== 'bon' && q.tag !== 'meilleur' && ' ' + M.TAGS[q.tag].sym}
-      {/* éval après le coup, toujours du point de vue des blancs */}
-      {q && <span class="ev">{fmtCp(q.color === 'w' ? q.cpAfter : -q.cpAfter)}</span>}
+      {hist[k].san}{q && q.tag !== 'meilleur' && M.TAGS[q.tag].sym && ' ' + M.TAGS[q.tag].sym}
+      {q && <span class="ev">{after(q)}</span>}
     </td>;
   };
 
@@ -82,18 +83,22 @@ export function GameView({ id }: { id: string }) {
       {game.white.name} ({game.white.rating ?? '?'}) — {game.black.name} ({game.black.rating ?? '?'}) · {game.timeClass} · {frDate(game.endTime)} · <span class={'res-' + game.outcome}>{RES[game.outcome]}</span>
     </h2>
     {!hist.length && <Empty>Le PGN de cette partie est illisible : impossible de la rejouer.</Empty>}
-    {!upToDate(game, data.analyses, d) && hist.length > 0 && <p class="row">
-      <button id="analyzeThis" type="button" class="primary" disabled={b.running} onClick={() => runBatch([game])}>Analyser cette partie (profondeur {d})</button>
-      <span class="muted">{b.running ? 'coup ' + b.done + '/' + b.total : analysis ? 'Une analyse moins profonde est affichée.' : 'Pas encore analysée par le moteur.'}</span>
+    {!upToDate(game, data.analyses, pr) && hist.length > 0 && <p class="row">
+      <button id="analyzeThis" type="button" class="primary" disabled={b.running} onClick={() => runBatch([game], 1)}>{analysis && !analysis.engineName ? 'Ré-analyser' : 'Analyser'} cette partie (profil {label(pr)})</button>
+      <span class="muted">{b.running ? 'coup ' + b.done + '/' + b.total : !analysis ? 'Pas encore analysée par le moteur.' : analysis.engineName ? 'Une analyse moins profonde est affichée.' : ''}</span>
     </p>}
-    {analysis?.legacy && <p class="note">Analyse reprise de l'ancienne application (profondeur {analysis.depth}).</p>}
+    {analysis && !analysis.engineName && <p id="oldEngine" class="note">
+      {analysis.legacy ? 'Analyse reprise de l\'ancienne application' : 'Analyse faite avec l\'ancien moteur'} (Stockfish 2019, profondeur {analysis.depth}).
+      Ce moteur signalait des fautes à tort, surtout dans l'ouverture : une nouvelle analyse est conseillée.</p>}
+    {analysis?.engineName && <p id="engineInfo" class="muted">
+      {analysis.engineName} · profil {analysis.profile === 'personnalise' ? 'personnalisé' : analysis.profile} · profondeur visée {analysis.depth}, atteinte {analysis.depthMin === analysis.depth ? analysis.depthMin : 'de ' + analysis.depthMin + ' à ' + analysis.depth + ' (moyenne ' + analysis.depthAvg + ')'}</p>}
 
     <div class="game">
       <div class="boardWrap">
         <div class="evalbar" role="meter" aria-label="Avantage des blancs" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(M.winPct(cpWhite))}>
           <div id="evalFill" style={{ width: M.winPct(cpWhite).toFixed(1) + '%' }} />
         </div>
-        <Board fen={fen} flip={flip} hl={move ? { from: move.from, to: move.to, bFrom: p?.bestFrom, bTo: p?.bestTo, tag: p?.tag } : null} />
+        <Board fen={fen} flip={flip} hl={move ? { from: move.from, to: move.to, bFrom: p?.tag === 'meilleur' ? null : p?.bestFrom, bTo: p?.tag === 'meilleur' ? null : p?.bestTo, tag: p?.tag } : null} />
         <div class="row nav">
           <button id="first" type="button" aria-label="Début de la partie" onClick={() => goTo(0)}>|&lt;</button>
           <button id="prev" type="button" aria-label="Coup précédent (flèche gauche)" onClick={() => goTo(ply - 1)}>&lt;</button>
@@ -104,7 +109,10 @@ export function GameView({ id }: { id: string }) {
         </div>
         <div class="legend">
           <span class="t-meilleur">★ meilleur</span>
-          <span class="t-bon">· correct</span>
+          <span class="t-excellent" title="Classe indicative : à ce niveau d'écart, le moteur lui-même change souvent d'avis">excellent</span>
+          <span class="t-bien" title="Classe indicative">bon coup</span>
+          <span class="t-bon" title="Classe indicative">correct</span>
+          <span class="muted">(ces trois-là : indicatifs)</span>
           <span class="t-imprecision">?! imprécision</span>
           <span class="t-erreur">? erreur</span>
           <span class="t-gaffe">?? gaffe</span>
@@ -122,9 +130,13 @@ export function GameView({ id }: { id: string }) {
           <div class="ply-head">
             <b>{head(p)}</b>
             <span class={'pill t-' + p.tag}>{M.TAGS[p.tag].sym && M.TAGS[p.tag].sym + ' '}{M.TAGS[p.tag].label}</span>
-            <span class="muted">éval {fmtCp(p.cpBefore)} → {fmtCp(p.cpAfter)}{p.secs != null && ' · ' + p.secs + ' s'}</span>
+            {p.evBest !== undefined
+              ? <span class="muted">meilleur coup {fmtScore(p.evBest)}, coup joué {fmtScore(p.evPlayed)} · profondeur {p.depth}{p.secs != null && ' · ' + p.secs + ' s'}</span>
+              : <span class="muted">éval {fmtCp(p.cpBefore)} → {fmtCp(p.cpAfter)}{p.secs != null && ' · ' + p.secs + ' s'}</span>}
           </div>
-          {p.best && <p class="tip">À jouer : <b class="t-meilleur">{p.best}</b>
+          {/* « meilleur » couvre aussi un coup à moins de 2 points du premier choix du moteur */}
+          {p.best && p.tag === 'meilleur' && <p class="tip muted">Équivalent au premier choix du moteur ({p.best}).</p>}
+          {p.best && p.tag !== 'meilleur' && <p class="tip">À jouer : <b class="t-meilleur">{p.best}</b>
             {p.replySan && <span class="muted"> — après ton coup, sa meilleure réponse est {p.replySan}</span>}</p>}
           {motif && <div class="motif">
             <b class={'t-' + p.tag}>{motif.label}</b>

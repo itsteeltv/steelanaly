@@ -2,7 +2,8 @@
 
 export type Color = 'w' | 'b';
 export type Outcome = 'w' | 'l' | 'd';
-export type Tag = 'meilleur' | 'bon' | 'imprecision' | 'erreur' | 'gaffe';
+/** `bon` est la clé historique de « Coup correct » (analyses à cinq classes) ; `bien` = « Bon coup ». */
+export type Tag = 'meilleur' | 'excellent' | 'bien' | 'bon' | 'imprecision' | 'erreur' | 'gaffe';
 export type Phase = 'ouverture' | 'milieu' | 'finale';
 export type Motif = 'prise' | 'mat' | 'mat_manque' | 'gain_manque';
 
@@ -54,6 +55,15 @@ export interface Ply {
   phase: Phase;
   secs: number | null;
   threat: Motif | null;
+  // Analyses Stockfish 19 et suivantes. Meilleur coup et coup joué viennent de la même
+  // position et de la même profondeur ; scores du point de vue des blancs, mats avec leur distance.
+  evBest?: Score | null;
+  evPlayed?: Score | null;
+  /** Profondeur atteinte (la plus faible des deux recherches). */
+  depth?: number;
+  /** Variante du meilleur coup et variante qui suit le coup joué (UCI, le coup en tête). */
+  pvBest?: string[];
+  pvPlayed?: string[];
 }
 
 export interface PhaseStat {
@@ -91,6 +101,13 @@ export interface Analysis extends AnalysisKey {
   createdAt: number;
   /** Vrai pour une analyse reprise de l'ancien stockage (moteur d'origine, évaluations biaisées). */
   legacy?: true;
+  /** Analyses Stockfish 19 et suivantes : moteur tel qu'il s'annonce, réseau, profil, profondeur atteinte. */
+  engineName?: string;
+  network?: string;
+  profile?: string;
+  movetime?: number;
+  depthMin?: number;
+  depthAvg?: number;
 }
 
 export interface Advice {
@@ -119,3 +136,24 @@ export interface Aggregate extends Wld {
 
 /** Score renvoyé par le moteur, du point de vue du camp au trait. */
 export type Score = { cp: number; mate?: undefined } | { mate: number; cp?: undefined };
+
+/** Résultat d'une recherche du moteur. */
+export interface SearchResult {
+  /** Premier coup de la variante principale (UCI), `null` si aucun coup légal. */
+  move: string | null;
+  /** Du point de vue du camp au trait. */
+  score: Score | null;
+  /** Profondeur réellement atteinte. */
+  depth: number;
+  pv: string[];
+}
+
+/** Évaluation d'un demi-coup mise en cache : position (sans compteurs de coups), coup joué, limites, résultats. */
+export interface CachedPly {
+  fen: string;
+  move: string;
+  depth: number;
+  movetime: number;
+  best: SearchResult;
+  played: SearchResult;
+}

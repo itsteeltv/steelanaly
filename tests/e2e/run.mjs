@@ -139,9 +139,12 @@ try {
   check('le compteur reflète ce qui est affiché', (await ev(txt('#gamesCount'))).includes(String(nGames)), await ev(txt('#gamesCount')));
 
   console.log('\nAnalyse moteur');
-  await setVal('#depth', '8'); await setVal('#batchN', '1'); await click('#runBatch');
+  // Le moteur est servi par l'application : l'analyse ne doit dépendre d'aucun serveur extérieur.
+  await cdp('Network.setBlockedURLs', { urls: ['*api.chess.com*', '*cdn.jsdelivr.net*'] });
+  await setVal('#profile', 'rapide'); await setVal('#batchN', '1'); await click('#runBatch');
   await statusDone('/^Analyse terminée/');
-  check('une partie est analysée', /^Analyse terminée/.test(await ev(txt('#status'))), await ev(txt('#status')));
+  check('une partie est analysée, sans chess.com ni CDN', /^Analyse terminée/.test(await ev(txt('#status'))), await ev(txt('#status')));
+  await cdp('Network.setBlockedURLs', { urls: [] });
   await waitFor(`!document.querySelector('#pooled').hidden`);
   check('la synthèse des parties analysées apparaît', /1 partie/.test(await ev(txt('#pooledCount'))), await ev(txt('#pooledCount')));
   check('la précision du moteur est dans la liste', /\d %/.test(await ev(`document.querySelector('#games tbody tr').children[6].textContent`)));
@@ -156,6 +159,8 @@ try {
   const plies = await ev(count('#moves td.san'));
   check('l\'échiquier et la liste des coups sont affichés', await ev(count('#board .sq')) === 64 && plies > 0, plies);
   check('le bilan de la partie est rempli', await ev(count('#gameCards .card')) === 6 && await ev(count('#phases tbody tr')) === 3);
+  const info = await ev(txt('#engineInfo'));
+  check('l\'analyse indique le moteur, le profil et la profondeur atteinte', /Stockfish 19/.test(info) && /rapide/.test(info) && /atteinte/.test(info), info);
   await click('#first'); const start = await ev(txt('#plyInfo'));
   await click('#next'); const afterNext = await ev(txt('#plyInfo'));
   await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))`); await sleep(100);
@@ -176,6 +181,11 @@ try {
   check('changer d\'écran n\'interrompt pas l\'analyse', await ev(`document.querySelector('#runBatch').disabled`));
   await click('#stopBatch'); await waitFor(`!document.querySelector('#runBatch').disabled`, 30000);
   check('l\'analyse s\'arrête à la demande', /interrompue/.test(await ev(txt('#status'))), await ev(txt('#status')));
+  await reload(); await go('/parties'); await waitFor(count('#games tbody tr') + ' > 0');
+  await setVal('#profile', 'rapide'); await setVal('#batchN', '5'); await click('#runBatch');
+  await statusDone('/^Analyse terminée/');
+  const resumed = await ev(txt('#status'));
+  check('relancée après rechargement, l\'analyse reprend les demi-coups déjà calculés', /\d+ demi-coups repris/.test(resumed), resumed);
 
   console.log('\nImport PGN');
   const head = h => Object.entries(h).map(([k, v]) => `[${k} "${v}"]`).join('\n');

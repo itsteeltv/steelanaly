@@ -4,14 +4,15 @@ import * as M from '../../domain/analysis/metrics';
 import { pickBest } from '../../domain/stats/aggregate';
 import type { Analysis, Game } from '../../domain/types';
 import { AdviceList, Card, Empty, Loading, RES, frDate, plural } from '../components';
-import { batch, depth, runBatch, stopBatch, useLibrary } from '../store';
+import { PROFILES, type ProfileName } from '../../engine/engine';
+import { batch, profile, runBatch, stopBatch, useLibrary } from '../store';
 
 const PAGE = 300;
 
 export function Games() {
   const lib = useLibrary();
   const b = batch.use();
-  const d = depth.use();
+  const pr = profile.use();
   const [f, setF] = useState({ cls: '', color: '', res: '', op: '' });
   const [n, setN] = useState('5');
   const [limit, setLimit] = useState(PAGE);
@@ -33,13 +34,22 @@ export function Games() {
     <section id="batchSec">
       <h2>Analyse moteur</h2>
       <div class="row">
-        <label>Profondeur
-          <select id="depth" value={String(d)} onChange={e => depth.set(+e.currentTarget.value)}>
-            <option value="8">8 — rapide</option>
-            <option value="11">11 — normal</option>
-            <option value="14">14 — profond (lent)</option>
+        <label>Profil
+          <select id="profile" value={pr.name} onChange={e => {
+            const name = e.currentTarget.value as ProfileName;
+            profile.set(name === 'personnalise' ? { ...pr, name } : { name, ...PROFILES[name] });
+          }}>
+            {(Object.keys(PROFILES) as (keyof typeof PROFILES)[]).map(k =>
+              <option value={k}>{PROFILES[k].label} — profondeur {PROFILES[k].depth}, {PROFILES[k].movetime} ms max</option>)}
+            <option value="personnalise">Personnalisé</option>
           </select>
         </label>
+        {pr.name === 'personnalise' && <>
+          <label>Profondeur <input id="customDepth" type="number" min={1} max={40} value={pr.depth}
+            onChange={e => profile.set({ ...pr, depth: Math.max(1, Math.min(40, Math.round(+e.currentTarget.value) || 1)) })} /></label>
+          <label>Temps max (ms) <input id="customTime" type="number" min={50} max={60000} step={50} value={pr.movetime}
+            onChange={e => profile.set({ ...pr, movetime: Math.max(50, Math.min(60000, Math.round(+e.currentTarget.value) || 50)) })} /></label>
+        </>}
         <label>Parties
           <select id="batchN" value={n} onChange={e => setN(e.currentTarget.value)}>
             <option value="1">la plus récente</option>
@@ -53,7 +63,7 @@ export function Games() {
         <progress id="prog" value={b.done} max={b.total} hidden={!b.running} />
         <span id="progTxt" class="muted">{b.running ? 'coup ' + b.done + '/' + b.total : ''}</span>
       </div>
-      <p class="note">Moteur actuel : Stockfish de 2019. Ses évaluations favorisent le camp au trait, ce qui gonfle le nombre de fautes signalées, surtout dans l'ouverture. À lire avec prudence jusqu'au remplacement du moteur.</p>
+      <p class="note">Moteur : Stockfish 19 lite, embarqué dans l'application (l'analyse fonctionne hors ligne). Le coup joué est comparé au meilleur coup depuis la même position, à la même profondeur. Seuils des classes calibrés sur un jeu de parties de référence ; les fautes (imprécision, erreur, gaffe) suivent les seuils de Lichess. Les analyses faites avec l'ancien moteur restent affichées tant que la partie n'est pas ré-analysée.</p>
       <Pooled pairs={lib.games.flatMap(g => { const a = best(g); return a ? [[g, a] as const] : []; })} />
     </section>
 

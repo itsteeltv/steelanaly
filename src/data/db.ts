@@ -1,6 +1,8 @@
 // Base locale (IndexedDB). Seule source de vérité de l'application : les écrans lisent ici.
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
-import type { Analysis, AnalysisKey, Game, Ply } from '../domain/types';
+import type { Analysis, AnalysisKey, CachedPly, Game, Ply } from '../domain/types';
+
+export type { CachedPly };
 
 type Key = [string, string, number];
 
@@ -9,6 +11,8 @@ interface Schema extends DBSchema {
   analyses: { key: Key; value: Analysis; indexes: { gameId: string } };
   plies: { key: Key; value: AnalysisKey & { plies: Ply[] } };
   settings: { key: string; value: unknown };
+  /** Cache des évaluations par position et coup joué (étape 3b). Hors sauvegarde : il se recalcule. */
+  positions: { key: [string, string, string]; value: CachedPly & { engine: string } };
 }
 
 export type Db = IDBPDatabase<Schema>;
@@ -20,6 +24,9 @@ const MIGRATIONS: ((db: Db) => void)[] = [
     db.createObjectStore('analyses', { keyPath: ['gameId', 'engine', 'depth'] }).createIndex('gameId', 'gameId');
     db.createObjectStore('plies', { keyPath: ['gameId', 'engine', 'depth'] });
     db.createObjectStore('settings');
+  },
+  db => {
+    db.createObjectStore('positions', { keyPath: ['engine', 'fen', 'move'] });
   },
 ];
 
@@ -73,6 +80,20 @@ export const getAnalysis = (db: Db, key: AnalysisKey): Promise<Analysis | undefi
 
 export const getPlies = async (db: Db, key: AnalysisKey): Promise<Ply[] | null> =>
   (await db.get('plies', keyOf(key)))?.plies ?? null;
+
+/* ----------------------------------------------------- cache de positions ---- */
+
+/** `engine` distingue moteur et réseau : un autre moteur ne relit pas ces évaluations. */
+export async function getPosition(db: Db, engine: string, fen: string, move: string): Promise<CachedPly | undefined> {
+  const v = await db.get('positions', [engine, fen, move]);
+  if (!v) return undefined;
+  const { engine: _, ...entry } = v;
+  return entry;
+}
+
+export const putPosition = async (db: Db, engine: string, entry: CachedPly): Promise<void> => {
+  await db.put('positions', { ...entry, engine });
+};
 
 /* --------------------------------------------------------------- réglages ---- */
 

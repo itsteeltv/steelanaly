@@ -1,9 +1,9 @@
 // État partagé de l'interface : base ouverte, message d'état, analyse en cours, route.
 import { useEffect, useState } from 'preact/hooks';
-import { getAnalyses, getGames, getSetting, openAppDb, putAnalysis, type Db } from '../data/db';
-import { ENGINE_ID, analyzeGame, cancelAnalysis, initEngine } from '../engine/engine';
+import { getAnalyses, getGames, getPosition, getSetting, openAppDb, putAnalysis, putPosition, type Db } from '../data/db';
+import { AbortError, ENGINE_ID, PROFILES, analyzeGame, getPool, type Profile, type ProfileName } from '../engine/engine';
 import { isAnalyzed } from '../domain/stats/aggregate';
-import type { Analysis, Game } from '../domain/types';
+import type { Analysis, CachedPly, Game } from '../domain/types';
 
 export const dbReady = openAppDb();
 
@@ -67,39 +67,55 @@ export function useRoute(): string {
 
 /* ------------------------------------------------------- analyse moteur ---- */
 
-export const depth = createStore(11);
+/** Profil d'analyse choisi ; `personnalise` utilise `depth` et `movetime` tels quels. */
+export const profile = createStore<{ name: ProfileName } & Profile>({ name: 'standard', ...PROFILES.standard });
 export const batch = createStore({ running: false, done: 0, total: 1 });
 
 /** Vrai si le moteur courant a déjà analysé cette partie au moins à cette profondeur. */
-export const upToDate = (g: Game, analyses: Analysis[], d: number) => isAnalyzed(analyses, g.id, ENGINE_ID, d);
+export const upToDate = (g: Game, analyses: Analysis[], p: Profile) => isAnalyzed(analyses, g.id, ENGINE_ID, p.depth);
+
+let controller: AbortController | null = null;
 
 /** Analyse des parties l'une après l'autre. Vit hors des écrans : naviguer ne l'interrompt pas. */
-export async function runBatch(games: Game[]): Promise<void> {
+export async function runBatch(games: Game[], priority = 2): Promise<void> {
   if (batch.get().running) return;
-  const d = depth.get();
+  const p = profile.get();
   const db = await dbReady;
   const known = await getAnalyses(db);
-  const todo = games.filter(g => !upToDate(g, known, d));
-  if (!todo.length) return say('Ces parties sont déjà analysées à cette profondeur.');
+  const todo = games.filter(g => !upToDate(g, known, p));
+  if (!todo.length) return say('Ces parties sont déjà analysées avec ce profil.');
 
   batch.set({ running: true, done: 0, total: 1 });
-  let stopped = false;
+  controller = new AbortController();
+  const { signal } = controller;
   try {
-    await initEngine(say);
+    say('Démarrage du moteur…');
+    const pool = await getPool();
+    // Cache propre au moteur et à son réseau : chaque demi-coup calculé y est écrit aussitôt.
+    const engineKey = ENGINE_ID + '/' + pool.network;
+    const cache = { get: (fen: string, move: string) => getPosition(db, engineKey, fen, move), put: (e: CachedPly) => putPosition(db, engineKey, e) };
+    let reused = 0;
     for (const [i, g] of todo.entries()) {
       const opp = g.color === 'w' ? g.black.name : g.white.name;
-      say('Analyse ' + (i + 1) + '/' + todo.length + ' — ' + opp + ' (profondeur ' + d + ')');
-      const res = await analyzeGame(g.pgn, g.color, d, (done, total) => batch.set({ running: true, done, total }));
-      if (!res) { stopped = true; break; }
-      await putAnalysis(db, { gameId: g.id, engine: ENGINE_ID, depth: d, color: g.color, summary: res.summary, createdAt: Date.now() }, res.plies);
+      say('Analyse ' + (i + 1) + '/' + todo.length + ' — ' + opp + ' (profil ' + label(p) + ')');
+      const res = await analyzeGame(pool, g.pgn, g.color, p, { signal, priority, cache, onProgress: (done, total) => batch.set({ running: true, done, total }) });
+      reused += res.fromCache;
+      await putAnalysis(db, {
+        gameId: g.id, engine: ENGINE_ID, depth: p.depth, color: g.color, summary: res.summary, createdAt: Date.now(),
+        engineName: pool.name, network: pool.network, profile: p.name, movetime: p.movetime, depthMin: res.depthMin, depthAvg: res.depthAvg,
+      }, res.plies);
       bump();
     }
-    say(stopped ? 'Analyse interrompue.' : 'Analyse terminée.');
+    say('Analyse terminée.' + (reused ? ' ' + reused + ' demi-coups repris de calculs déjà faits.' : ''));
   } catch (e) {
-    fail(e);
+    if (e instanceof AbortError) say('Analyse interrompue.'); else fail(e);
   } finally {
+    controller = null;
     batch.set({ running: false, done: 0, total: 1 });
   }
 }
 
-export const stopBatch = cancelAnalysis;
+export const stopBatch = () => controller?.abort();
+
+export const label = (p: { name: ProfileName; depth: number; movetime: number }) =>
+  p.name === 'personnalise' ? 'personnalisé, profondeur ' + p.depth + ', ' + p.movetime + ' ms' : PROFILES[p.name].label.toLowerCase();

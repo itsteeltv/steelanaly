@@ -1,5 +1,68 @@
 # CHANGELOG
 
+## Phase 3, étape 3c — Calibrage de la classification (9 décembre 2026)
+
+### Ajouté
+
+- Jeu de référence (`tests/reference/`) : 11 lignes théoriques, 5 miniatures à coups certains, 12 parties réelles publiques.
+- `npm run calibrate` : analyse le jeu aux profils standard et approfondi et vérifie les critères ; rapport dans `tests/calibration/report.md`.
+- `docs/CALIBRATION.md` : sources, méthode, résultats, décisions.
+- Règles des mats de Lichess : un mat forcé laissé ou perdu est classé selon leurs règles.
+- Légende : excellent, bon coup et correct sont signalés comme indicatifs.
+
+### Modifié
+
+- Seuils figés : meilleur coup sous 2 points de perte, excellent de 2 à 3, bon coup de 3 à 4, correct de 4 à 5, imprécision de 5 à 10, erreur de 10 à 15, gaffe à 15 ou plus (auparavant 0,5 / 1,5 / 3 et gaffe à 20).
+- Précision d'une partie : calcul de Lichess (moyenne pondérée par la volatilité et moyenne harmonique). La précision de plusieurs parties est la moyenne de leurs précisions, pondérée par le nombre de coups.
+- Seuil de stabilité de la Phase 3 : il porte sur les niveaux de faute (ta décision).
+
+### Corrigé
+
+R-4 (seuils non calibrés), R-5 (précision sur la perte moyenne). Affirmation erronée de l'audit sur les seuils de Lichess, rectifiée dans `KNOWN_ISSUES.md`.
+
+
+## Phase 3, étape 3b — Cache de positions et reprise (9 décembre 2026)
+
+### Ajouté
+
+- Cache des évaluations dans la base (magasin `positions`, schéma version 2) : clé moteur et réseau, position sans compteurs de coups, coup joué. Chaque demi-coup calculé y est écrit aussitôt.
+- Reprise : une analyse interrompue (bouton Arrêter, rechargement, fermeture de l'onglet) relit au redémarrage tout ce qui était déjà calculé. Le message de fin indique combien de demi-coups ont été repris.
+- Partage entre parties : une ouverture déjà analysée n'est pas recalculée quand le même coup est joué dans la même position.
+
+### Règles
+
+- Une entrée ne sert que si elle a été calculée au moins aussi profondément et aussi longtemps que le profil demandé ; le meilleur coup et le coup joué y viennent toujours de la même recherche.
+- Un calcul moins exigeant n'écrase pas un calcul plus exigeant.
+- Le cache n'entre pas dans la sauvegarde : il se recalcule.
+
+
+## Phase 3, étape 3a — Nouveau moteur (9 décembre 2026)
+
+Branche `phase-1`, à la suite du commit `85ba29e`.
+
+### Ajouté
+
+- Stockfish 19 lite (mono-thread, 1,8 Mo) servi par l'application depuis `public/engine/` : l'analyse fonctionne hors ligne.
+- Groupe de moteurs (moitié des cœurs, de 1 à 4) avec file à priorités, annulation, délai maximal par demi-coup, remplacement d'un moteur bloqué ou planté et une relance de la tâche.
+- Profils d'analyse : rapide (profondeur 12, 100 ms max), standard (16, 300 ms), approfondi (20, 2 s), personnalisé. La profondeur réellement atteinte est enregistrée et affichée.
+- Sept classes : meilleur, excellent, bon coup, correct, imprécision, erreur, gaffe. Seuils provisoires.
+- Chaque analyse enregistre le nom du moteur, son réseau, le profil, la profondeur visée et atteinte ; chaque demi-coup, les deux évaluations (point de vue des blancs, mats avec leur distance), la profondeur et les deux variantes.
+- Une partie analysée avec l'ancien moteur affiche un avertissement et un bouton « Ré-analyser ».
+- Tests du moteur réel sous Node (`tests/engine/`).
+
+### Modifié
+
+- Le coup joué est comparé au meilleur coup depuis la même position et à la même profondeur (recherche normale, puis recherche restreinte au coup joué). Un « meilleur coup » ne peut plus afficher de perte.
+- « Meilleur coup » couvre aussi un coup à moins de 0,5 point de probabilité de gain du premier choix du moteur.
+- L'analyse d'une partie répartit ses demi-coups entre les moteurs du groupe.
+- Une analyse Stockfish 19 est affichée de préférence à une analyse de l'ancien moteur, même plus profonde.
+- `stockfish` (paquet npm, pour les tests) et `@types/node` ajoutés en dépendances de développement.
+
+### Corrigé
+
+P0-1 (moteur de 2019 biaisé par `Contempt`), P0-2 (évaluations avant et après issues de deux recherches), P1-5 (un seul Worker, ni délai ni reprise sur erreur), P1-6 (moteur téléchargé depuis un CDN), R-7 (distance du mat perdue), R-4 en partie (sept classes ; seuils encore à calibrer).
+
+
 ## Phase 1 — Architecture et fondations (8 décembre 2026)
 
 Branche `phase-1`. État de départ : commit `527f38c`.

@@ -2,7 +2,7 @@
 
 État au 8 décembre 2026 (fin de Phase 1). Code : `src/data/`.
 
-IndexedDB, base `coach-echecs`, schéma **version 1**. Une base par adresse (origine) et par navigateur.
+IndexedDB, base `coach-echecs`, schéma **version 2**. Une base par adresse (origine) et par navigateur.
 
 ## Magasins
 
@@ -10,12 +10,19 @@ IndexedDB, base `coach-echecs`, schéma **version 1**. Une base par adresse (ori
 | --- | --- | --- | --- |
 | `games` | `id` | une partie : PGN, joueurs, couleur étudiée, résultat, cause, date, cadence, ouverture, précision chess.com, lien | `player` |
 | `analyses` | `[gameId, engine, depth]` | fiche légère : couleur, résumé (précision, comptes par classe, phases, coups les plus coûteux), date, marque `legacy` | `gameId` |
+| `positions` | `[engine, fen, move]` | cache des évaluations (version 2) : `engine` = moteur et réseau, `fen` = position sans compteurs de coups, `move` = coup joué (UCI) ; profondeur et temps demandés, résultats des deux recherches. Non sauvegardé, jamais purgé pour l'instant | — |
 | `plies` | `[gameId, engine, depth]` | les demi-coups analysés de cette analyse (évaluations, classe, meilleur coup, motif, temps) | — |
 | `settings` | nom (clé externe) | valeurs diverses, voir plus bas | — |
 
 Les types exacts sont dans `src/domain/types.ts` (`Game`, `Analysis`, `Ply`, `Summary`).
 
-Pourquoi deux magasins pour une analyse : les listes et les synthèses ne lisent que les fiches (`analyses`). Les coups (`plies`), dix à vingt fois plus lourds, ne sont lus qu'à l'ouverture d'une partie. Les positions (FEN) ne sont pas stockées : elles se recalculent à partir du PGN.
+Depuis l'étape 3a (sans changement de version du schéma, les champs ajoutés sont facultatifs) :
+
+- une analyse Stockfish 19 a pour moteur `sf19-lite` et pour profondeur la profondeur visée du profil ; elle ajoute `engineName`, `network`, `profile`, `movetime`, `depthMin`, `depthAvg` ;
+- chaque demi-coup ajoute `evBest` et `evPlayed` (scores du point de vue des blancs, `{ cp }` ou `{ mate }` avec la distance), `depth`, `pvBest`, `pvPlayed` ;
+- classes : `meilleur`, `excellent`, `bien` (« bon coup »), `bon` (« correct », clé historique conservée pour que les analyses à cinq classes restent lisibles sans migration), `imprecision`, `erreur`, `gaffe`. Une synthèse à cinq classes (sans `excellent` ni `bien`) est acceptée à la restauration et compte zéro pour ces classes.
+
+Pourquoi deux magasins pour une analyse : les listes et les synthèses ne lisent que les fiches (`analyses`). Les coups (`plies`), dix à vingt fois plus lourds, ne sont lus qu'à l'ouverture d'une partie. Les positions (FEN) ne sont pas stockées avec les analyses : elles se recalculent à partir du PGN (seul le cache `positions` en contient, comme clé).
 
 Les magasins prévus pour les phases suivantes (problèmes, tentatives, révisions, profil pédagogique) seront ajoutés par migration au moment où le code qui les utilise existera.
 

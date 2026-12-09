@@ -1,12 +1,13 @@
 # ROADMAP — plan de développement
 
-État au 8 décembre 2026.
+État au 9 décembre 2026.
 
 | Phase | Statut |
 | --- | --- |
 | 0 — Audit et préparation | terminée, validée le 8 décembre 2026 |
-| 1 — Architecture et fondations | **terminée, en attente de ta validation** |
-| 3, 2, 4 à 10 | non commencées |
+| 1 — Architecture et fondations | terminée, validée le 9 décembre 2026 (commit `85ba29e`) |
+| 3 — Analyseur d'échecs | **en cours** : étapes 3a et 3b validées, 3c faite |
+| 2, 4 à 10 | non commencées |
 
 Aucune phase ne démarre sans ta validation de la précédente.
 
@@ -83,6 +84,26 @@ Dépend de : Phase 1, D2.
 
 Terminée quand : sur la partie de référence de l'audit, aucun coup théorique d'ouverture n'est classé comme faute ; aucun « meilleur coup » ne porte de perte ; la classification est stable entre les profils standard et approfondi au-delà d'un seuil fixé en début de phase ; une analyse interrompue reprend sans recalcul ; le moteur fonctionne hors ligne.
 
+**Seuil de stabilité** : sur le jeu de parties de référence, entre les profils standard et approfondi, au moins 85 % des coups gardent le même niveau de faute (sans faute, imprécision, erreur, gaffe), et au moins 90 % des erreurs et gaffes du profil standard restent au moins des imprécisions au profil approfondi.
+
+Historique : proposé le 9 décembre 2026 sur les sept classes. Mesuré à 75 % avec les bornes provisoires, puis à 84,7 % avec des bornes élargies (ta décision), les classes sans faute étant trop proches du bruit du moteur. Le même jour, tu as décidé de faire porter le seuil sur les niveaux de faute et de présenter excellent, bon coup et correct comme indicatifs. Détail dans `CALIBRATION.md`.
+
+La partie de référence de l'audit (Carlsen, 149 demi-coups) n'avait pas été conservée. Le jeu de référence est dans `tests/reference/`.
+
+Découpage en étapes :
+
+| Étape | Contenu (points du plan) | Statut |
+| --- | --- | --- |
+| 3a | moteur embarqué, groupe de moteurs, file à priorités, annulation, délais, redémarrage (1) ; évaluations du point de vue des blancs, mats avec distance (3) ; comparaison dans la même position (4) ; sept classes à seuils provisoires (5, partiel) ; profils rapide, standard, approfondi, personnalisé, profondeur atteinte affichée (6, sans Expert) ; ré-analyse proposée partie par partie (10, partiel) | faite le 9 décembre 2026 |
+| 3b | cache de positions (2) ; reprise d'une analyse interrompue sans recalcul (1) | faite le 9 décembre 2026 |
+| 3c | jeu de parties de référence, calibrage et gel des seuils, mesure de stabilité, précision par coup (5) | faite le 9 décembre 2026 |
+| 3d | détecteurs de motifs et explications par gabarits avec niveau de certitude (7, 8) | à faire |
+| 3e | bilan : graphique d'évaluation, moments décisifs, résumé (9) ; ré-analyse par lot (10) ; profil Expert (6) | à faire |
+
+**Bilan de l'étape 3a (9 décembre 2026).** Le moteur Stockfish 19 lite est servi par l'application : l'analyse fonctionne sans connexion. Le meilleur coup et le coup joué sont évalués depuis la même position et à la même profondeur, ce qui supprime le « meilleur coup qui perd des points ». Sur une partie de Carlsen analysée au profil rapide, l'ouverture coûte 3 centipions par coup et aucun coup d'ouverture n'est une faute (l'ancien moteur : 93 centipions par coup, `1.d4` « imprécision »). Ce n'est pas encore le critère final : les seuils ne sont pas calibrés.
+
+**Bilan de l'étape 3c (9 décembre 2026).** Sur 1 291 demi-coups de référence : aucun coup théorique classé faute, aucun coup certain mal classé, 94,2 % des coups au même niveau de faute entre les profils standard et approfondi, 97,8 % des fautes graves confirmées. Les cinq critères de fin de Phase 3 sont désormais tenus : aucun coup théorique classé faute (mesuré sur les lignes de référence, la partie de l'audit n'étant plus disponible), aucun meilleur coup avec une perte, stabilité, reprise sans recalcul (3b), moteur hors ligne (3a). Il reste les points 7 à 10 du plan (étapes 3d et 3e).
+
 ## Phase 2 — Interface (L)
 
 Dépend de : Phase 1, Phase 3, D6 (identité visuelle). Sans Figma (D4).
@@ -157,8 +178,8 @@ Le projet n'est déclaré terminé que si les seize critères de réussite du ca
 
 | # | Décision | Bloque |
 | --- | --- | --- |
-| Validation de la Phase 1 | essayer l'application (`npm run dev`), reprendre tes anciennes analyses | Phase 3 |
-| Enregistrement git | la Phase 1 n'est pas encore enregistrée (« commit ») sur la branche `phase-1` : j'attends ton accord | historique |
+| Reprise de tes anciennes analyses | toujours vérifiée sur données d'essai seulement : à faire de ton côté quand tu le souhaites (`PROJECT.md`) | rien, mais c'est la seule preuve sur tes vraies données |
+| Validation de l'étape 3c | relire `CALIBRATION.md` ; essayer une analyse et regarder les classes | étape 3d |
 | D6 | identité visuelle distincte de chess.com | Phase 2 |
 
 Décisions déjà prises (D1 à D5) : voir `PROJECT.md`.
@@ -170,3 +191,7 @@ Décisions déjà prises (D1 à D5) : voir `PROJECT.md`.
 | 2026-12-08 | Phase 0 réalisée : audit du code, tests de bout en bout, mesures moteur, tentative d'analyse Figma (fichier fourni vide). Cinq documents créés dans `docs/`. Aucun fichier applicatif modifié. |
 | 2026-12-08 | Phase 0 validée. Décisions : pile Vite + TypeScript + Preact + Vitest, Stockfish 19 lite en Phase 3, dépôt git local (commit `527f38c`), interface sans Figma, adresse d'origine non communiquée. |
 | 2026-12-08 | Phase 1 réalisée sur la branche `phase-1` : base locale, import PGN, sauvegarde, reprise des anciennes analyses, navigation par écrans. 57 tests unitaires et d'intégration, 50 vérifications de bout en bout, typage et construction sans erreur. En attente de validation. |
+| 2026-12-09 | Phase 1 validée et enregistrée (commit `85ba29e`). Phase 3 commencée. |
+| 2026-12-09 | Étape 3b validée, enregistrée (commit `0f5bd92`). Étape 3c : jeu de référence, sources Lichess vérifiées, seuils figés (2 / 3 / 4 — 5 / 10 / 15), règles des mats, précision de Lichess ; deux décisions de ta part sur la stabilité. 116 tests, 52 vérifications de bout en bout, calibrage réussi. |
+| 2026-12-09 | Étape 3a validée, enregistrée (commit `c45981d`). Étape 3b : cache de positions dans la base (schéma version 2), reprise d'une analyse interrompue. 81 tests unitaires, d'intégration et moteur ; 52 vérifications de bout en bout. |
+| 2026-12-09 | Étape 3a : Stockfish 19 lite embarqué, groupe de moteurs, comparaison dans la même position, sept classes provisoires, profils. 74 tests unitaires, d'intégration et moteur ; 51 vérifications de bout en bout. |

@@ -17,7 +17,9 @@
 
   /* couleurs de classification du Game Review */
   --meilleur: #81b64c;
-  --bon: #95b776;
+  --excellent: #8fbf5a;
+  --bien: #95b776;
+  --bon: #a7b59a;
   --imprecision: #f7c631;
   --erreur: #ffa459;
   --gaffe: #fa412d;
@@ -346,6 +348,8 @@ td button { padding: .25rem .6rem; font-size: .82rem; }
 .t-erreur { color: var(--erreur); }
 .t-imprecision { color: var(--imprecision); }
 .t-meilleur { color: var(--meilleur); }
+.t-excellent { color: var(--excellent); }
+.t-bien { color: var(--bien); }
 .t-bon { color: var(--bon); }
 .res-w { color: var(--meilleur); }
 .res-l { color: var(--gaffe); }

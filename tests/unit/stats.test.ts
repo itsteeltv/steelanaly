@@ -41,6 +41,14 @@ test('entre plusieurs analyses d\'une partie, on préfère le moteur courant pui
   expect(pickBest([])).toBeNull();
 });
 
+test('une analyse Stockfish 19, même moins profonde, passe devant celles de l\'ancien moteur', () => {
+  const oldDeep = ana({ engine: 'sf10-mv-asm', depth: 14 });
+  const sf19 = ana({ engine: 'sf19-lite', depth: 12, engineName: 'Stockfish 19 Lite WASM' });
+  const sf19Deep = ana({ engine: 'sf19-lite', depth: 20, engineName: 'Stockfish 19 Lite WASM' });
+  expect(pickBest([oldDeep, sf19])).toBe(sf19);
+  expect(pickBest([sf19, oldDeep, sf19Deep])).toBe(sf19Deep);
+});
+
 test("une partie est à jour si le même moteur l'a analysée au moins aussi profondément, analyse reprise comprise", () => {
   const list = [ana({ gameId: 'g', engine: 'sf', depth: 11, legacy: true })];
   expect(isAnalyzed(list, 'g', 'sf', 11)).toBe(true);

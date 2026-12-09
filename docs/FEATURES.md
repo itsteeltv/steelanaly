@@ -27,15 +27,15 @@ Les pourcentages sont des ordres de grandeur pour situer l'effort, pas des mesur
 | --- | --- | --- |
 | Récupération chess.com (profil, statistiques, archives, PGN) | ✅ | fait en 1 |
 | Filtrage par période calendaire réelle | ✅ | fait en 1 |
-| Conservation locale des parties, consultation hors ligne | ✅ (l'analyse demande encore une connexion) | fait en 1 ; moteur embarqué en 3 |
+| Conservation locale des parties, consultation et analyse hors ligne | ✅ | fait en 1 et 3a |
 | Import d'un ou plusieurs PGN, détection des doublons, validation, rapport d'erreurs | ✅ | fait en 1 |
 | Base locale persistante (IndexedDB) | ✅ | fait en 1 |
 | Migration et sauvegarde des analyses existantes | ✅ vérifié sur données d'essai ; à exécuter sur tes données | fait en 1 |
 | Export et import d'une sauvegarde complète | ✅ | fait en 1 |
-| Moteur récent hébergé localement | ❌ | 3 |
-| File d'analyse avec priorités, annulation, reprise | 🟡 annulation seule | 3 |
-| Cache des positions partagé entre parties | ❌ | 3 |
-| Profils d'analyse : rapide, standard, approfondi, expert, personnalisé | 🟡 trois profondeurs fixes | 3 |
+| Moteur récent hébergé localement | ✅ Stockfish 19 lite | fait en 3a |
+| File d'analyse avec priorités, annulation, reprise | ✅ | fait en 3a et 3b |
+| Cache des positions partagé entre parties | ✅ | fait en 3b |
+| Profils d'analyse : rapide, standard, approfondi, expert, personnalisé | 🟡 tous sauf Expert ; profondeur atteinte affichée | 3a, 3e |
 | Navigation entre écrans | 🟡 cinq écrans (Accueil, Statistiques, Parties, Partie, Paramètres) | routeur fait en 1 ; refonte en 2 |
 | Thème clair | ❌ | 2 |
 | Accessibilité au clavier | 🟡 flèches seulement | 2 |
@@ -65,8 +65,8 @@ Les pourcentages sont des ordres de grandeur pour situer l'effort, pas des mesur
 | Fonction | État | Phase |
 | --- | --- | --- |
 | Coup joué, évaluation avant et après | ✅ | 3 |
-| Classification | 🟡 5 classes, instable (voir AUDIT §4) | 3 |
-| Sept classes aux règles écrites | ❌ | 3 |
+| Classification | ✅ coup joué et meilleur coup comparés dans la même position ; seuils calibrés, règles des mats de Lichess | fait en 3a et 3c |
+| Sept classes aux règles écrites | ✅ (`ARCHITECTURE.md` §4.4, `CALIBRATION.md`) | fait en 3c |
 | Meilleur coup disponible | ✅ | 3 |
 | Meilleure réponse adverse | ✅ | 3 |
 | Conséquences, menaces ignorées, pièces attaquées | ❌ | 3 |

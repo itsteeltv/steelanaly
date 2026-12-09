@@ -1,6 +1,8 @@
 import 'fake-indexeddb/auto';
+import { openDB } from 'idb';
 import { expect, test } from 'vitest';
 import {
+  getPosition, putPosition, type CachedPly,
   countAll, getAnalyses, getGame, getGames, getPlies, getSetting, openAppDb, putAnalysis, putGames, setSetting,
 } from '../../src/data/db';
 import { exportBackup, importBackup } from '../../src/data/backup';
@@ -225,4 +227,40 @@ test('synchroniser enregistre les parties, puis ne retélécharge que le mois en
   expect(r2).toMatchObject({ added: 1, total: 3 });
   expect(calls).not.toContain(P + '/games/2026/11');
   expect(calls).toContain(P + '/games/2026/12');
+});
+
+/* ------------------------------------------------------ cache de positions ---- */
+
+const res = (move: string) => ({ move, score: { cp: 20 }, depth: 12, pv: [move] });
+const entry = (o: Partial<CachedPly> = {}): CachedPly =>
+  ({ fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -', move: 'e2e4', depth: 12, movetime: 100, best: res('d2d4'), played: res('e2e4'), ...o });
+
+test('une base de la version 1 passe en version 2 sans perdre ses données, avec le cache de positions', async () => {
+  const name = 'test-v1-' + ++seq;
+  const v1 = await openDB(name, 1, { upgrade(d) {
+    d.createObjectStore('games', { keyPath: 'id' }).createIndex('player', 'player');
+    d.createObjectStore('analyses', { keyPath: ['gameId', 'engine', 'depth'] }).createIndex('gameId', 'gameId');
+    d.createObjectStore('plies', { keyPath: ['gameId', 'engine', 'depth'] });
+    d.createObjectStore('settings');
+  } });
+  await v1.put('games', game('ancienne'));
+  v1.close();
+  const db = await openAppDb(name);
+  expect(db.version).toBe(2);
+  expect(await getGame(db, 'ancienne')).toEqual(game('ancienne'));
+  await putPosition(db, 'moteur', entry());
+  expect(await getPosition(db, 'moteur', entry().fen, 'e2e4')).toEqual(entry());
+});
+
+test('le cache est propre à chaque moteur et à chaque coup joué', async () => {
+  const db = await freshDb();
+  await putPosition(db, 'moteur-a', entry());
+  expect(await getPosition(db, 'moteur-b', entry().fen, 'e2e4')).toBeUndefined();
+  expect(await getPosition(db, 'moteur-a', entry().fen, 'd2d4')).toBeUndefined();
+});
+
+test('le cache n\'entre pas dans la sauvegarde : il se recalcule', async () => {
+  const db = await freshDb();
+  await putPosition(db, 'moteur', entry());
+  expect(Object.keys(await exportBackup(db))).not.toContain('positions');
 });

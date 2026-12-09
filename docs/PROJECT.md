@@ -69,6 +69,7 @@ Une analyse reprise s'affiche dès que la partie correspondante est chargée (sy
 | `DATABASE.md` | schéma de la base locale, migrations, sauvegarde |
 | `TESTING.md` | tests et façon de les lancer |
 | `KNOWN_ISSUES.md` | défauts connus et limites |
+| `CALIBRATION.md` | classification des coups : sources, jeu de référence, mesures, décisions |
 | `CHANGELOG.md` | changements par phase |
 | `AUDIT.md` | audit initial (Phase 0), conservé tel quel |
 | `FIGMA_ANALYSIS.md` | constat sur la maquette et décision prise |

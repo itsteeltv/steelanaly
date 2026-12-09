@@ -1,7 +1,7 @@
 // Composants et aides d'affichage partagés par les écrans.
 import type { ComponentChildren } from 'preact';
 import * as M from '../domain/analysis/metrics';
-import type { Advice, Tag } from '../domain/types';
+import type { Advice, Score, Tag } from '../domain/types';
 
 export const pct = (x: number, t: number) => (t ? (100 * x / t).toFixed(0) : '0');
 export const plural = (n: number, one: string, many = one + 's') => n + ' ' + (n > 1 ? many : one);
@@ -13,6 +13,10 @@ export function fmtCp(cp: number): string {
   if (cp <= -M.MATE_CP) return '-#';
   return (cp > 0 ? '+' : '') + (cp / 100).toFixed(2);
 }
+
+/** Score du point de vue des blancs : « +0.35 », « #3 » (les blancs matent en 3), « #-2 ». */
+export const fmtScore = (s: Score | null | undefined): string =>
+  !s ? '?' : s.mate !== undefined ? '#' + s.mate : fmtCp(s.cp);
 
 export const Card = ({ value, label }: { value: ComponentChildren; label: string }) =>
   <div class="card"><b>{value}</b><span>{label}</span></div>;

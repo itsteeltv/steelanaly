@@ -8,7 +8,8 @@
     "preview": "vite preview",
     "check": "tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "node tests/e2e/run.mjs"
+    "test:e2e": "node tests/e2e/run.mjs",
+    "calibrate": "vitest run tests/calibration"
   },
   "dependencies": {
     "chess.js": "^1.4.0",
@@ -17,7 +18,9 @@
   },
   "devDependencies": {
     "@preact/preset-vite": "^2.10.6",
+    "@types/node": "^26.6.11",
     "fake-indexeddb": "^6.2.9",
+    "stockfish": "19.0.1",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
     "vitest": "^5.1.2"
