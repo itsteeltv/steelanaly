@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { getAnalyses, getGames, getPosition, getSetting, openAppDb, putAnalysis, putPosition, type Db } from '../data/db';
 import { AbortError, ENGINE_ID, PROFILES, analyzeGame, getPool, type Profile, type ProfileName } from '../engine/engine';
+import { DETECTORS_VERSION } from '../domain/analysis/explain';
 import { isAnalyzed } from '../domain/stats/aggregate';
 import type { Analysis, CachedPly, Game } from '../domain/types';
 
@@ -71,8 +72,8 @@ export function useRoute(): string {
 export const profile = createStore<{ name: ProfileName } & Profile>({ name: 'standard', ...PROFILES.standard });
 export const batch = createStore({ running: false, done: 0, total: 1 });
 
-/** Vrai si le moteur courant a déjà analysé cette partie au moins à cette profondeur. */
-export const upToDate = (g: Game, analyses: Analysis[], p: Profile) => isAnalyzed(analyses, g.id, ENGINE_ID, p.depth);
+/** Vrai si le moteur courant a déjà analysé cette partie au moins à cette profondeur, avec les détecteurs actuels. */
+export const upToDate = (g: Game, analyses: Analysis[], p: Profile) => isAnalyzed(analyses, g.id, ENGINE_ID, p.depth, DETECTORS_VERSION);
 
 let controller: AbortController | null = null;
 
@@ -102,7 +103,7 @@ export async function runBatch(games: Game[], priority = 2): Promise<void> {
       reused += res.fromCache;
       await putAnalysis(db, {
         gameId: g.id, engine: ENGINE_ID, depth: p.depth, color: g.color, summary: res.summary, createdAt: Date.now(),
-        engineName: pool.name, network: pool.network, profile: p.name, movetime: p.movetime, depthMin: res.depthMin, depthAvg: res.depthAvg,
+        engineName: pool.name, network: pool.network, profile: p.name, movetime: p.movetime, depthMin: res.depthMin, depthAvg: res.depthAvg, detectors: DETECTORS_VERSION,
       }, res.plies);
       bump();
     }

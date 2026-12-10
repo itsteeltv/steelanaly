@@ -1,6 +1,6 @@
 # TESTING — tests
 
-État au 9 décembre 2026 (Phase 3, étape 3c).
+État au 10 décembre 2026 (Phase 3, étape 3d).
 
 ## Commandes
 
@@ -10,14 +10,16 @@
 | `npm run check` | typage TypeScript strict | quelques secondes | non |
 | `npm run build` | typage puis construction de la version optimisée | quelques secondes | non |
 | `npm run calibrate` | calibrage de la classification sur le jeu de référence, avec le vrai moteur ; écrit `tests/calibration/report.md` | ≈ 15 à 20 min | non |
+| `npm run explain` | explications des fautes sur les miniatures et les parties réelles du jeu de référence, avec le vrai moteur ; invariants et échantillon à relire dans `tests/calibration/explain-report.md` | quelques minutes | non |
 | `npm run test:e2e` | l'application réelle dans Chrome, de bout en bout | 1 à 2 min | oui |
 
-Dernier passage (9 décembre 2026) : 116 tests unitaires, d'intégration et du moteur réussis, typage sans erreur, construction réussie, 52 vérifications de bout en bout sur 52, calibrage réussi (`CALIBRATION.md`).
+Dernier passage (10 décembre 2026) : 150 tests unitaires, d'intégration et du moteur réussis, typage sans erreur, construction réussie, 55 vérifications de bout en bout sur 55 (dont l'explication de la gaffe du mat du berger), `npm run explain` sans anomalie sur 99 fautes. Le calibrage (9 décembre) n'a pas été relancé : la classification n'a pas changé.
 
 ## Tests unitaires — `tests/unit/`
 
 | Fichier | Objet |
 | --- | --- |
+| `explain.test.ts` | détecteurs de motifs sur des positions construites (fourchette, clouage, enfilade, découverte, échec à la découverte, pièce sans défense ou mal défendue, mat du couloir), avec leurs cas négatifs ; bilan matériel d'une variante (prises en suspens, reprise à valeur égale, variante illisible) ; explication complète d'un coup : mat permis, coup qui mate, mat manqué, mat inévitable, matériel perdu, gain manqué, bon coup tactique, reprise qui n'est pas un gain, reprise oubliée, faute sans raison identifiable (indicatif), ancien moteur. Contrôle par mutation : sécurité de la fourchette, reprise en suspens, coup précédent ignoré, chacun fait échouer un test |
 | `metrics.test.ts` | seuils des sept classes figés, règles des mats, précision par coup et par partie, conversion des scores, pourcentage de gain, classification, précision, phases, horloges, nom d'ouverture, cadence, synthèse d'une partie, fusion de synthèses, validation d'une synthèse externe, conseils |
 | `stats.test.ts` | agrégation des résultats, choix de l'analyse affichée, partie déjà analysée ou non |
 | `pgn.test.ts` | découpage d'un fichier PGN, point de vue, validation, coups illégaux, résultat absent, doublons, identifiants |
@@ -28,6 +30,8 @@ Dernier passage (9 décembre 2026) : 116 tests unitaires, d'intégration et du m
 `tests/reference/reference.ts` : 11 lignes théoriques d'ouverture, 5 miniatures dont certains coups ont une classe certaine (un coup qui mate ou force le mat est le meilleur ; un coup qui laisse un mat forcé dans une position non perdue est une gaffe), et 12 parties réelles publiques (`real-games.pgn`). `tests/unit/reference.test.ts` vérifie que chaque partie est légale et que chaque coup attendu existe.
 
 `npm run calibrate` analyse tout le jeu aux profils standard et approfondi et vérifie, pour les seuils de l'application : aucun coup théorique classé faute, aucun coup certain mal classé, et le seuil de stabilité (85 % de coups de même classe, 90 % des erreurs et gaffes confirmées). Il n'est pas lancé par `npm test` (trop long). Méthode et résultats : `docs/CALIBRATION.md`.
+
+`npm run explain` analyse les miniatures et les parties réelles au profil standard, explique chaque demi-coup et vérifie : chaque demi-coup avec variantes reçoit une explication, chaque faute au moins un fait, aucun coup sans faute ne reçoit d'explication indicative, le motif enregistré par l'analyse est celui de l'explication, aucun texte mal formé. Le rapport donne la répartition des niveaux de certitude et la liste de toutes les erreurs et gaffes avec leur explication, à relire.
 
 ## Tests du moteur — `tests/engine/engine.test.ts`
 
@@ -40,6 +44,8 @@ Le vrai Stockfish 19 lite (paquet npm `stockfish`), chargé sous Node par `tests
 | Analyse d'une partie | mat du berger : `3...Cf6` gaffe avec motif « mat », `4.Dxf7#` meilleur coup ; aucun « meilleur coup » avec une perte ; ligne théorique de l'Espagnole fermée sans aucune faute au profil standard ; interruption |
 | Cache et reprise | deuxième analyse entièrement relue du cache, sans tâche moteur et avec le même résultat ; clé indépendante des compteurs de coups ; un calcul plus profond sert un profil moins exigeant, pas l'inverse ; une analyse interrompue reprend exactement les demi-coups déjà écrits. Contrôle par mutation : lecture du cache désactivée, puis règle de profondeur supprimée, chaque fois un test échoue |
 | Fichiers servis | `public/engine/` identique au paquet installé |
+
+L'analyse du mat du berger vérifie aussi l'explication tirée des variantes réelles du moteur (« Après Nf6, les Blancs matent en 1 : 4.Qxf7#. », certain).
 
 Les résultats du moteur dépendent du plafond de temps, donc de la machine. Les vérifications portent sur des écarts nets (mat, ligne théorique) pour ne pas dépendre de la vitesse.
 
@@ -74,5 +80,5 @@ Ce test dépend du réseau et de l'activité du compte choisi : un échec peut v
 
 - Les composants d'écran n'ont pas de tests unitaires : ils sont couverts par le test de bout en bout.
 - Firefox et Safari ne sont pas testés automatiquement.
-- La qualité de la classification n'est vérifiée que sur trois parties courtes ; le jeu de parties de référence et le calibrage des seuils viennent en 3c.
+- La justesse des explications sur des parties réelles n'a pas de vérité de référence automatique : elle se juge à la relecture de `tests/calibration/explain-report.md`.
 - Accessibilité : pas de contrôle automatique (Phase 2).

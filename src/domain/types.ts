@@ -108,6 +108,8 @@ export interface Analysis extends AnalysisKey {
   movetime?: number;
   depthMin?: number;
   depthAvg?: number;
+  /** Version des détecteurs de motifs qui ont rempli `summary.motifs` (`DETECTORS_VERSION`). Absente : heuristique d'avant l'étape 3d. */
+  detectors?: number;
 }
 
 export interface Advice {

@@ -218,13 +218,13 @@ describe("validation d'une synthèse venue de l'extérieur", () => {
 });
 
 describe('conseils', () => {
-  test('matériel en prise, jeu trop rapide et non-conversion sont signalés, chacun avec cause et correction', () => {
+  test('matériel perdu, jeu trop rapide et non-conversion sont signalés, chacun avec constat et piste', () => {
     const s = M.summarize([
       ply({ tag: 'gaffe', cpLoss: 400, wpLoss: 30, threat: 'prise', secs: 2, cpBefore: 250 }),
       ply({ tag: 'erreur', cpLoss: 200, wpLoss: 12, threat: 'prise', secs: 3 }),
     ], 'w');
     const a = M.advice(s, { outcome: 'l' });
-    expect(a.some(x => /en prise/.test(x.t))).toBe(true);
+    expect(a.some(x => /Matériel perdu/.test(x.t))).toBe(true);
     expect(a.some(x => /moins de 5 secondes/.test(x.t))).toBe(true);
     expect(a.some(x => /gagnante/.test(x.t))).toBe(true);
     for (const x of a) {

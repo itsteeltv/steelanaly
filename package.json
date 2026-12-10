@@ -9,7 +9,8 @@
     "check": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "node tests/e2e/run.mjs",
-    "calibrate": "vitest run tests/calibration"
+    "calibrate": "vitest run tests/calibration/calibrate",
+    "explain": "vitest run tests/calibration/explain"
   },
   "dependencies": {
     "chess.js": "^1.4.0",

@@ -1,5 +1,27 @@
 # CHANGELOG
 
+## Phase 3, étape 3d — Explications des coups (10 décembre 2026)
+
+### Ajouté
+
+- `src/domain/analysis/explain.ts` : explication de chaque demi-coup à partir de faits vérifiables, chacun avec un niveau de certitude (certain, probable, indicatif). Règles dans `ARCHITECTURE.md` §4.5.
+- Faits certains : mat permis, mat manqué, mat inévitable, coup qui mate ou force le mat (avec la variante) ; matériel perdu ou gagné au terme de la variante du moteur, pièces nommées.
+- Détecteurs de motifs (probables) : fourchette, clouage, enfilade, attaque et échec à la découverte, pièce sans défense ou mal défendue, mat du couloir. Cherchés dans la réfutation d'une faute, dans le meilleur coup manqué, et dans un bon coup.
+- Faute sans raison identifiée : explication indicative (« le moteur préfère… »), qui dit que l'application ne sait pas nommer l'écart au lieu d'en inventer une.
+- Vue d'une partie : liste des faits avec leur niveau de certitude, légende des niveaux, piste de travail sur tes propres fautes.
+- Bouton « Mettre à jour l'analyse » pour les analyses Stockfish 19 faites avant cette étape (les calculs du moteur sont relus, pas refaits).
+- `npm run explain` : mesure sur le jeu de référence, rapport dans `tests/calibration/explain-report.md`.
+
+### Modifié
+
+- Motif enregistré pour chaque faute (mat permis, mat manqué, matériel perdu, gain manqué) : établi par les variantes du moteur au lieu de l'heuristique « une pièce est prise juste après ». Libellés : « Matériel perdu » (au lieu de « Tu laisses du matériel en prise »), « Mat forcé permis », « Mat forcé manqué », « Gain de matériel manqué ».
+- Conseils : la rubrique « Pourquoi » devient « Constat » et ne contient plus que ce qui est mesuré ; « Comment corriger » devient « Piste de travail ».
+- Une analyse enregistre la version de ses détecteurs (`detectors`) ; à profondeur suffisante, la plus récente est affichée.
+
+### Corrigé
+
+R-1 (motif d'erreur par heuristique grossière), R-2 (causes psychologiques non vérifiables présentées comme des raisons).
+
 ## Phase 3, étape 3c — Calibrage de la classification (9 décembre 2026)
 
 ### Ajouté

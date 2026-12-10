@@ -205,6 +205,19 @@ try {
   await go('/parties'); await waitFor(count('#games tbody tr') + ' > 0');
   check('les parties importées sont dans la liste', await ev(count('#games tbody tr')) === nGames + 2, await ev(count('#games tbody tr')));
 
+  console.log('\nExplication d\'un coup');
+  // Le mat du berger importé ci-dessus : Alice contre Bob, le 2 novembre 2026.
+  await ev(`[...document.querySelectorAll('#games tbody tr')].find(r => /Bob/.test(r.textContent) && /02\\/11\\/2026/.test(r.textContent)).querySelector('a[data-open]').click()`);
+  await waitFor(count('#moves td.san') + ' === 7');
+  await click('#analyzeThis');
+  await waitFor(`!document.querySelector('#analyzeThis')`, 120000);   // le bouton disparaît quand l'analyse est à jour
+  await ev(`document.querySelector('#moves td.san[data-ply="6"]').click()`); await sleep(150);
+  const ex = await ev(txt('#explain'));
+  check('la gaffe 3...Nf6 est expliquée : mat en 1 démontré, niveau « certain » affiché', /Certain/.test(ex) && /matent en 1/.test(ex) && /Qxf7#/.test(ex), ex);
+  check('le motif « Mat forcé permis » est nommé', /Mat forcé permis/.test(ex), ex);
+  check('la légende des niveaux de certitude est affichée', /Probable/.test(await ev(`document.querySelector('.game').textContent`)));
+  await shot('05-explication');
+
   console.log('\nAnciennes analyses et sauvegarde');
   const legacy = JSON.stringify({ color: 'w', summary: { accuracy: 77.7, moves: 1 }, plies: [{ n: 0, moveNo: 1, color: 'w', san: 'e4', lan: 'e2e4', from: 'e2', to: 'e4', cpBefore: 20, cpAfter: 15, cpLoss: 5, wpLoss: 0.5, tag: 'bon',
     best: null, bestFrom: null, bestTo: null, replySan: 'e5', phase: 'ouverture', secs: 3, threat: null, fenBefore: 'x', fenAfter: 'y' }] });

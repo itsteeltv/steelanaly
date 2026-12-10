@@ -120,6 +120,23 @@ Une explication est assemblée à partir de faits vérifiables, jamais inventée
 
 Chaque explication porte un niveau de certitude. **Certain** : mat forcé, ou perte de matériel démontrée par la variante. **Probable** : motif détecté sur la variante. **Indicatif** : simple écart d'évaluation, formulé comme tel (« le moteur préfère … »), sans raison inventée. Les textes sont des gabarits en français, remplis avec les coups et les cases réels.
 
+Réalisation (étape 3d, `src/domain/analysis/explain.ts`, testée par `tests/unit/explain.test.ts`) :
+
+| Élément | Règle |
+| --- | --- |
+| Mat | score de mat du moteur pour le coup joué ou le meilleur coup : mat permis, mat manqué, mat inévitable, coup qui mate ou force le mat. La variante du mat est citée |
+| Matériel | la variante est jouée coup par coup ; le bilan est lu à la dernière position **réglée** : camp au trait pas en échec, aucune reprise possible sur la case de la dernière prise, aucune prise gagnante (pièce non défendue ou prise par moins fort) ni promotion à jouer. Lecture limitée aux dix premiers demi-coups de la variante (au-delà, la suite est trop lointaine pour être dite certaine). Pièce = pion 1, cavalier et fou 3, tour 5, dame 9. Écart d'au moins un point entre la variante du coup joué et celle du meilleur coup. Le texte donne le bilan net : les pièces échangées s'annulent |
+| Reprise | si le coup précédent de l'adversaire prenait une pièce, le bilan part de la position d'avant : une reprise n'est pas un gain, ne pas reprendre est une perte |
+| Fourchette | la pièce jouée attaque au moins deux pièces adverses, chacune roi, plus forte qu'elle, ou non défendue, dont une vaut au moins un cavalier ; la case d'arrivée est sûre |
+| Clouage, enfilade | sur la ligne d'une pièce à longue portée qui vient de jouer : pièce visée devant une plus forte (clouage) ou roi ou pièce plus forte devant une pièce qui sera gagnée (enfilade) ; case d'arrivée sûre |
+| Attaque à la découverte | une pièce à longue portée attaque, grâce au coup, une pièce adverse qu'elle n'attaquait pas : roi (échec à la découverte), pièce plus forte ou non défendue |
+| Pièce sans défense | prise d'une pièce (cavalier ou plus) non défendue, ou défendue mais prise par une pièce de moindre valeur. Sur une reprise (prise sur la case de la prise précédente), seule la prise par moins fort est retenue ; sur une reprise jouée sans faute, rien |
+| Mat du couloir | roi maté sur sa première rangée par une tour ou une dame sur cette rangée, les cases devant lui occupées par ses propres pièces |
+
+Sur une faute, les motifs sont cherchés dans la réfutation (les deux premiers coups adverses de la variante du coup joué) et dans la variante du meilleur coup (« manqué »). Sur un coup sans faute, dans le coup lui-même. « Case sûre » : la pièce n'y est pas attaquée, ou elle y est défendue et aucun attaquant ne vaut moins qu'elle.
+
+L'explication est recalculée à l'affichage à partir des variantes enregistrées avec chaque demi-coup : une analyse faite avant l'étape 3d s'explique sans nouveau calcul. Le motif de chaque faute (`threat` : mat permis, mat manqué, matériel perdu, gain manqué) est aussi enregistré pour les synthèses ; une analyse porte la version des détecteurs qui l'ont rempli (`detectors`), et l'application propose de mettre à jour celles d'une version antérieure (les calculs du moteur sont relus dans le cache).
+
 ## 5. Base de données locale
 
 IndexedDB, une base versionnée. **Le schéma réellement en place (version 1 : `games`, `analyses`, `plies`, `settings`) est décrit dans `DATABASE.md`.** Le tableau ci-dessous est la cible à terme : chaque magasin sera ajouté par migration quand le code qui l'utilise existera.

@@ -1,6 +1,7 @@
 // Vue d'une partie : échiquier, coups, détail du coup courant, bilan.
 import { Chess } from 'chess.js';
 import { useEffect, useMemo, useState } from 'preact/hooks';
+import { CERTAINTY, DETECTORS_VERSION, explainPly } from '../../domain/analysis/explain';
 import * as M from '../../domain/analysis/metrics';
 import { pickBest } from '../../domain/stats/aggregate';
 import type { Ply } from '../../domain/types';
@@ -66,7 +67,12 @@ export function GameView({ id }: { id: string }) {
   const after = (q: Ply) => q.evPlayed !== undefined ? fmtScore(q.evPlayed) : fmtCp(q.color === 'w' ? q.cpAfter : -q.cpAfter);
   const cpWhite = p ? (p.evPlayed !== undefined ? M.scoreToCp(p.evPlayed) : p.color === 'w' ? p.cpAfter : -p.cpAfter) : 0;
   const head = (q: Ply) => q.moveNo + (q.color === 'w' ? '. ' : '... ') + q.san;
-  const motif = p?.threat ? M.MOTIFS[p.threat] : null;
+  // Explication recalculée à l'affichage à partir des variantes enregistrées : toujours celle des
+  // détecteurs actuels, même pour une analyse antérieure. `null` : ancien moteur, sans variantes.
+  const expl = p && move ? explainPly(move.before, p, i > 0 ? { fen: hist[i - 1].before, lan: hist[i - 1].lan } : null) : null;
+  const motif = expl ? (expl.threat ? M.MOTIFS[expl.threat] : null) : p?.threat ? M.MOTIFS[p.threat] : null;
+  // Analyse du moteur actuel, assez profonde, mais dont la synthèse vient d'anciens détecteurs.
+  const staleMotifs = !!analysis?.engineName && analysis.depth >= pr.depth && analysis.detectors !== DETECTORS_VERSION;
 
   const cell = (k: number) => {
     if (k >= hist.length) return <td />;
@@ -84,8 +90,10 @@ export function GameView({ id }: { id: string }) {
     </h2>
     {!hist.length && <Empty>Le PGN de cette partie est illisible : impossible de la rejouer.</Empty>}
     {!upToDate(game, data.analyses, pr) && hist.length > 0 && <p class="row">
-      <button id="analyzeThis" type="button" class="primary" disabled={b.running} onClick={() => runBatch([game], 1)}>{analysis && !analysis.engineName ? 'Ré-analyser' : 'Analyser'} cette partie (profil {label(pr)})</button>
-      <span class="muted">{b.running ? 'coup ' + b.done + '/' + b.total : !analysis ? 'Pas encore analysée par le moteur.' : analysis.engineName ? 'Une analyse moins profonde est affichée.' : ''}</span>
+      <button id="analyzeThis" type="button" class="primary" disabled={b.running} onClick={() => runBatch([game], 1)}>{staleMotifs ? 'Mettre à jour l\'analyse' : analysis && !analysis.engineName ? 'Ré-analyser' : 'Analyser'} cette partie (profil {label(pr)})</button>
+      <span class="muted">{b.running ? 'coup ' + b.done + '/' + b.total : !analysis ? 'Pas encore analysée par le moteur.'
+        : staleMotifs ? 'Le bilan compte les motifs avec l\'ancien détecteur ; la mise à jour relit les calculs déjà faits.'
+        : analysis.engineName ? 'Une analyse moins profonde est affichée.' : ''}</span>
     </p>}
     {analysis && !analysis.engineName && <p id="oldEngine" class="note">
       {analysis.legacy ? 'Analyse reprise de l\'ancienne application' : 'Analyse faite avec l\'ancien moteur'} (Stockfish 2019, profondeur {analysis.depth}).
@@ -117,6 +125,10 @@ export function GameView({ id }: { id: string }) {
           <span class="t-erreur">? erreur</span>
           <span class="t-gaffe">?? gaffe</span>
         </div>
+        <div class="legend">
+          {(Object.keys(CERTAINTY) as (keyof typeof CERTAINTY)[]).map(c => <span title={CERTAINTY[c].help}><span class={'cert c-' + c}>{CERTAINTY[c].label}</span></span>)}
+          <span class="muted">: niveau de certitude des explications (survol pour le détail)</span>
+        </div>
       </div>
       <div class="movesWrap">
         <div class="scroll tall"><table id="moves">
@@ -138,10 +150,15 @@ export function GameView({ id }: { id: string }) {
           {p.best && p.tag === 'meilleur' && <p class="tip muted">Équivalent au premier choix du moteur ({p.best}).</p>}
           {p.best && p.tag !== 'meilleur' && <p class="tip">À jouer : <b class="t-meilleur">{p.best}</b>
             {p.replySan && <span class="muted"> — après ton coup, sa meilleure réponse est {p.replySan}</span>}</p>}
-          {motif && <div class="motif">
-            <b class={'t-' + p.tag}>{motif.label}</b>
-            <p><span class="lbl">Pourquoi</span>{motif.why}</p>
-            <p><span class="lbl ok">Comment corriger</span>{motif.how}</p>
+          {expl && expl.facts.length > 0 && <div id="explain" class="motif">
+            {motif && <b class={'t-' + p.tag}>{motif.label}</b>}
+            <ul class="facts">{expl.facts.map(f =>
+              <li><span class={'cert c-' + f.certainty} title={CERTAINTY[f.certainty].help}>{CERTAINTY[f.certainty].label}</span>{f.text}</li>)}</ul>
+            {motif && p.color === game.color && <p><span class="lbl ok">Piste de travail</span>{motif.how}</p>}
+          </div>}
+          {!expl && (motif || ['imprecision', 'erreur', 'gaffe'].includes(p.tag)) && <div id="explain" class="motif">
+            {motif && <b class={'t-' + p.tag}>{motif.label} <span class="muted">(détection approximative de l'ancienne version)</span></b>}
+            <p class="muted">Explication détaillée indisponible : cette analyse vient de l'ancien moteur, qui ne conservait pas les variantes.</p>
           </div>}
         </> : move ? <><b>{move.san}</b> <span class="muted">(partie non analysée)</span></>
           : <span class="muted">Position de départ.</span>}

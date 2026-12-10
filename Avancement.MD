@@ -1,6 +1,6 @@
 # Avancement
 
-État au 9 décembre 2026.
+État au 10 décembre 2026.
 
 ## Où on en est
 
@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 0 | Audit et préparation | ✅ terminée et validée |
 | 1 | Architecture et fondations | ✅ terminée et validée |
-| 3 | Analyseur (nouveau moteur, classification fiable) | ⏳ en cours : étapes 3a, 3b et 3c sur 5 faites |
+| 3 | Analyseur (nouveau moteur, classification fiable) | ⏳ en cours : étapes 3a à 3d sur 5 faites |
 | 2 | Interface (refonte, sans Figma) | à faire |
 | 4 | Statistiques avancées | à faire |
 | 5 | Problèmes | à faire |
@@ -25,7 +25,7 @@ Ordre retenu : 0 → 1 → 3 → 2 → 4 → 5 → 6 → 7 → 8 → 9 → 10. L
 | Module | Avancement |
 | --- | --- |
 | 1. Statistiques avancées | ≈ 25 % : score, V/N/D, couleur, ouvertures, causes de fin de partie |
-| 2. Explications des coups | ≈ 40 % : moteur fiable, comparaison dans la même position, sept classes calibrées |
+| 2. Explications des coups | ≈ 55 % : sept classes calibrées, explications avec niveau de certitude (mat, matériel, sept motifs) |
 | 3. Bilan interactif | ≈ 30 % : cartes, phases, coups les plus coûteux |
 | 4. Jouer avec l'entraîneur | 0 % |
 | 5. Robots | 0 % |
@@ -69,17 +69,25 @@ Vérifié : 57 tests unitaires et d'intégration, 50 vérifications de bout en b
 - Précision calculée comme Lichess.
 - Excellent, bon coup et correct : indicatifs (le moteur lui-même hésite à ce niveau), ta décision.
 
+## Fait en Phase 3 (étape 3d)
+
+- Chaque coup est expliqué par des faits vérifiables, chacun marqué **certain** (mat, matériel perdu ou gagné dans la variante du moteur), **probable** (motif reconnu : fourchette, clouage, enfilade, attaque à la découverte, pièce sans défense, mat du couloir) ou **indicatif** (« le moteur préfère… », sans raison inventée).
+- Fautes, occasions manquées et bons coups tactiques sont expliqués avec les vrais coups et les vraies cases.
+- Les « Pourquoi » psychologiques sont remplacés par des constats mesurés ; « Comment corriger » devient « Piste de travail ».
+- Sur 99 fautes du jeu de référence : 51 % expliquées avec certitude, 20 % par un motif probable, 29 % seulement indicatives (des fautes positionnelles).
+
 ## Ce qui n'est pas encore bon
 
-- Les explications « Pourquoi » restent les anciens textes génériques (3d).
+- Les fautes positionnelles (environ 3 sur 10) n'ont qu'une explication indicative.
+- Les analyses Stockfish 19 faites avant le 10 décembre comptent leurs motifs avec l'ancienne règle : bouton « Mettre à jour l'analyse » (rapide, les calculs sont relus).
 - Les analyses de l'ancien moteur restent affichées tant que tu ne ré-analyses pas la partie (bouton dans la vue d'une partie).
 - La reprise des anciennes analyses n'a été testée que sur des données d'essai, pas sur les tiennes.
 - L'apparence est celle d'origine (Phase 2).
 
 ## En attente de ta part
 
-1. Relire `docs/CALIBRATION.md` (sources, mesures, tes deux décisions).
-2. Valider l'étape 3c pour passer à la 3d (détecteurs de motifs et explications vérifiables).
+1. Relire `tests/calibration/explain-report.md` : toutes les erreurs et gaffes du jeu de référence avec leur explication.
+2. Valider l'étape 3d pour passer à la 3e (graphique d'évaluation, moments décisifs, résumé, ré-analyse par lot, profil Expert).
 
 ## Pour le détail
 

@@ -57,3 +57,13 @@ test("une partie est à jour si le même moteur l'a analysée au moins aussi pro
   expect(isAnalyzed(list, 'g', 'autre-moteur', 11)).toBe(false);
   expect(isAnalyzed(list, 'autre-partie', 'sf', 11)).toBe(false);
 });
+
+test('détecteurs de motifs : une analyse faite avec une autre version n\'est pas à jour, et passe après la plus récente', () => {
+  const old = ana({ engine: 'sf19-lite', depth: 20, engineName: 'Stockfish 19 Lite WASM' });
+  const fresh = ana({ engine: 'sf19-lite', depth: 16, engineName: 'Stockfish 19 Lite WASM', detectors: 1 });
+  expect(isAnalyzed([old], 'g', 'sf19-lite', 16)).toBe(true);
+  expect(isAnalyzed([old], 'g', 'sf19-lite', 16, 1)).toBe(false);
+  expect(isAnalyzed([old, fresh], 'g', 'sf19-lite', 16, 1)).toBe(true);
+  expect(isAnalyzed([fresh], 'g', 'sf19-lite', 20, 1)).toBe(false);
+  expect(pickBest([old, fresh])).toBe(fresh);
+});

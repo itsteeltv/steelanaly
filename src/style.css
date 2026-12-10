@@ -185,7 +185,7 @@ td button { padding: .25rem .6rem; font-size: .82rem; }
 .advice > li > b { color: var(--fg); font-weight: 700; display: block; margin-bottom: .35rem; }
 .advice p { margin: .3rem 0 0; color: #d2d0cd; font-size: .9rem; }
 
-/* étiquettes "Pourquoi" / "Comment corriger" */
+/* étiquettes "Constat" / "Piste de travail" */
 .lbl {
   display: inline-block;
   margin-right: .5rem;
@@ -334,6 +334,23 @@ td button { padding: .25rem .6rem; font-size: .82rem; }
 .motif { margin-top: .6rem; border-top: 1px solid #ffffff14; padding-top: .55rem; }
 .motif > b { display: block; margin-bottom: .3rem; }
 .motif p { margin: .3rem 0 0; color: #d2d0cd; font-size: .86rem; }
+.facts { margin: .2rem 0 0; padding: 0; list-style: none; }
+.facts li { margin: .35rem 0 0; color: #d2d0cd; font-size: .86rem; line-height: 1.45; }
+/* niveau de certitude d'une explication */
+.cert {
+  display: inline-block;
+  margin-right: .45rem;
+  padding: .05rem .4rem;
+  border-radius: 3px;
+  font-size: .66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  vertical-align: 1px;
+}
+.cert.c-certain { background: #81b64c2e; color: var(--accent-hi); }
+.cert.c-probable { background: #f7c63126; color: var(--imprecision); }
+.cert.c-indicatif { background: #ffffff14; color: var(--muted); }
 
 .movesWrap { min-width: 0; }
 #moves { font-variant-numeric: tabular-nums; }

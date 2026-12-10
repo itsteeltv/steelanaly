@@ -1,6 +1,8 @@
 // Service moteur et analyse d'une partie, avec le vrai Stockfish 19 lite (hors ligne).
 import { readFileSync } from 'node:fs';
+import { Chess } from 'chess.js';
 import { afterAll, describe, expect, test } from 'vitest';
+import { explainPly } from '../../src/domain/analysis/explain';
 import * as M from '../../src/domain/analysis/metrics';
 import { analyzeGame, PROFILES, type PlyCache } from '../../src/engine/analyze';
 import type { CachedPly } from '../../src/domain/types';
@@ -138,6 +140,12 @@ describe('analyse d\'une partie', () => {
     expect(qxf7.tag).toBe('meilleur');
     expect(qxf7.evPlayed).toEqual({ mate: 1 });
     expect(r.depthMin).toBeGreaterThan(0);
+    // L'explication, tirée des variantes réelles du moteur : le mat est démontré.
+    const c = new Chess();
+    c.loadPgn(SCHOLAR);
+    const h = c.history({ verbose: true });
+    const x = explainPly(h[5].before, nf6, { fen: h[4].before, lan: h[4].lan })!;
+    expect(x.facts[0]).toEqual({ kind: 'mat', certainty: 'certain', text: 'Après Nf6, les Blancs matent en 1 : 4.Qxf7#.' });
   }, 30_000);
 
   test('aucun « meilleur coup » ne porte de perte, aucun coup ne dépasse le meilleur', async () => {

@@ -2,7 +2,6 @@
 import type { Advice, Aggregate, Color, Motif, Outcome, Phase, PhaseStat, Ply, Score, Summary, Tag } from '../types';
 
 export const MATE_CP = 1000;
-export const PIECE_VAL: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 
 export const DRAWS = new Set([
   'stalemate', 'insufficient', '50move', 'repetition', 'agreed', 'timevsinsufficient',
@@ -26,28 +25,28 @@ export const REASONS: Record<string, string> = {
   timevsinsufficient: 'temps vs matériel insuffisant', lose: 'défaite', inconnue: 'cause inconnue',
 };
 
-// Motifs d'erreur détectés coup par coup : ce qui s'est passé, pourquoi on le fait,
-// et la correction concrète.
+// Motifs des fautes, établis coup par coup par explain.ts à partir des variantes du moteur.
+// `why` : le constat, sans cause supposée (KNOWN_ISSUES R-2) ; `how` : une piste de travail.
 export const MOTIFS: Record<Motif, { label: string; why: string; how: string }> = {
   prise: {
-    label: 'Tu laisses du matériel en prise',
-    why: "Tu suis ton propre plan sans regarder ce que le coup adverse vient de changer. Le cerveau traite le coup d'en face comme du bruit et enchaîne l'idée préparée deux coups plus tôt.",
-    how: "Routine de 3 secondes avant CHAQUE coup : 1) quelles captures l'adversaire peut-il jouer ? 2) quels échecs ? 3) laquelle de mes pièces n'est défendue par rien ? Tant que la réponse à 3 n'est pas « aucune », ne joue pas ton plan.",
+    label: 'Matériel perdu',
+    why: "Sur ces coups, la variante du moteur se termine avec du matériel en moins, alors que le meilleur coup l'évitait. Le détail (pièces, variante) est donné coup par coup dans la vue de la partie.",
+    how: "Avant chaque coup, vérifie trois choses : quelles prises l'adversaire peut-il jouer, quels échecs, et laquelle de tes pièces n'est défendue par rien. Rejoue la variante de chaque faute pour voir la pièce perdue.",
   },
   mat: {
-    label: 'Tu permets un mat forcé',
-    why: "Tu comptes le matériel, pas les attaquants autour de ton roi. Un mat arrive presque toujours après l'ouverture d'une colonne ou d'une diagonale vers ton roi, ou l'affaiblissement des pions f, g et h.",
-    how: "Dès que deux pièces adverses (souvent dame + fou ou dame + cavalier) pointent vers ton roi, compte attaquants contre défenseurs. S'il en a plus que toi, échange un attaquant ou ramène un défenseur AVANT de continuer ton plan.",
+    label: 'Mat forcé permis',
+    why: "Sur ces coups, le moteur trouve un mat forcé pour l'adversaire, que le meilleur coup évitait.",
+    how: "Quand des pièces adverses visent ton roi, compte attaquants et défenseurs avant de poursuivre ton plan. Rejoue la variante du mat pour repérer la case ou la ligne qui manquait de défense.",
   },
   mat_manque: {
-    label: 'Tu rates un mat forcé',
-    why: "Quand ta position est très bonne, tu passes en pilote automatique et tu joues le coup « solide » au lieu de chercher le coup décisif.",
-    how: "Règle ÉCM : dès que ton avantage est net, examine d'abord tous les Échecs, puis les Captures, puis les Menaces. Le mat est presque toujours dans cette liste. Fais 10 puzzles « mat en 2 » par jour pendant deux semaines.",
+    label: 'Mat forcé manqué',
+    why: "Sur ces coups, le meilleur coup forçait le mat, et le coup joué laisse passer ce mat forcé.",
+    how: "Dès que ton avantage est net, examine d'abord les échecs, puis les prises, puis les menaces. Des exercices de mat en deux ou trois coups entraînent ce réflexe.",
   },
   gain_manque: {
-    label: 'Tu rates un gain de matériel',
-    why: "Tu ne cherches la tactique que lorsqu'elle est annoncée (dans un puzzle). En partie, personne ne te prévient qu'il y a un coup à trouver.",
-    how: "À chaque coup de l'adversaire, demande-toi : quelle pièce vient-il de quitter ou de laisser sans défense ? Cherche les fourchettes, clouages et enfilades sur ses pièces non défendues.",
+    label: 'Gain de matériel manqué',
+    why: "Sur ces coups, la variante du meilleur coup gagnait du matériel ; celle du coup joué ne le gagne pas.",
+    how: "Après chaque coup adverse, cherche les pièces qu'il vient de laisser sans défense, puis les fourchettes, clouages et enfilades possibles sur elles.",
   },
 };
 
@@ -289,17 +288,17 @@ export function mergeSummaries(list: Summary[]): Summary {
   return out;
 }
 
-const PHASE_TIP: Record<Phase, { why: string; how: string }> = {
+/** Constat commun : l'analyse mesure la perte par phase, pas sa cause. */
+const PHASE_WHY = "Moyenne mesurée sur tes coups de cette phase (au moins cinq). L'analyse ne dit pas pourquoi : la piste ci-dessous est une méthode de travail générale, pas un diagnostic.";
+
+const PHASE_TIP: Record<Phase, { how: string }> = {
   ouverture: {
-    why: "Tu joues des coups « naturels » sans savoir ce que l'ouverture cherche à obtenir, donc au premier coup inhabituel de l'adversaire tu improvises et tu perds le fil.",
     how: "Apprends UN système : une ouverture avec les blancs, une réponse à 1.e4, une à 1.d4 — 8 à 10 coups chacune, avec l'idée derrière (quel centre, quel fou, de quel côté roquer). Après chaque partie, repère le premier coup où tu sors de la théorie et apprends-le.",
   },
   milieu: {
-    why: "Tu n'as pas de plan : tu réponds coup par coup à ce que fait l'adversaire, donc tes pièces finissent mal placées et les tactiques arrivent contre toi.",
     how: "Avant de choisir un coup, réponds à deux questions : quelle est MA pièce la plus mal placée (améliore-la) et quelle est LA faiblesse adverse (pion arriéré, case faible, roi au centre) ? À côté de ça, 10 puzzles tactiques par jour.",
   },
   finale: {
-    why: "La finale demande du calcul concret et des connaissances théoriques, pas de l'intuition. C'est la phase que presque personne ne travaille, donc c'est là que les points se perdent le plus vite.",
     how: "Dans l'ordre : opposition, règle du carré, roi + pion contre roi, puis Lucena et Philidor aux tours. 15 minutes par jour pendant deux semaines suffisent à changer tes résultats. Pense aussi à activer ton roi : en finale, c'est une pièce d'attaque.",
   },
 };
@@ -320,28 +319,28 @@ export function advice(s: Summary, ctx: { outcome?: Outcome } = {}): Advice[] {
   if (worstPhase && worstPhase[1].acpl >= 60)
     out.push({
       t: 'Phase la plus faible : ' + worstPhase[0] + ' (' + worstPhase[1].acpl + ' centipions perdus par coup)',
-      why: PHASE_TIP[worstPhase[0]].why,
+      why: PHASE_WHY,
       how: PHASE_TIP[worstPhase[0]].how,
     });
 
   if (s.fastBad >= 2)
     out.push({
       t: s.fastBad + ' faute(s) jouée(s) en moins de 5 secondes',
-      why: "Tu joues au rythme du « ça a l'air bien » : ton cerveau reconnaît un motif connu et ta main suit avant la vérification. Les fautes n'arrivent presque jamais quand tu réfléchis.",
+      why: "D'après l'horloge de la partie, ces erreurs ou gaffes ont été jouées en moins de 5 secondes. Le lien entre vitesse et faute est une hypothèse à vérifier sur plusieurs parties, pas un constat de l'analyse.",
       how: "Déclencheur obligatoire : dès que l'adversaire capture, donne échec, ou avance une pièce dans ton camp, tu t'imposes 10 secondes. Et réduis le bullet : il entraîne exactement le réflexe qui te coûte des parties.",
     });
 
   if (ctx.outcome === 'l' && s.peak >= 200)
     out.push({
       t: 'Position gagnante non convertie (tu as été à +' + (s.peak / 100).toFixed(1) + ')',
-      why: "Avec l'avantage, soit tu veux finir vite et tu cherches le coup spectaculaire, soit tu te crispes et tu deviens passif. Dans les deux cas tu redonnes du contre-jeu.",
+      why: "Le moteur t'a donné au moins deux pions d'avantage pendant cette partie, qui s'est terminée par une défaite. Les coups qui ont rendu l'avantage sont dans « Les coups les plus coûteux ».",
       how: "En position gagnante : échange les pièces (surtout les dames), pas les pions. Ramène toutes tes pièces dans le jeu avant d'attaquer. Un pion de plus dans une finale simple vaut mieux qu'une attaque compliquée.",
     });
 
   if (bad <= 1 && s.counts.imprecision >= 4 && s.acpl > 40)
     out.push({
       t: 'Beaucoup de petites imprécisions',
-      why: "Pas de grosse faute tactique, mais tu perds du terrain en continu : tes pièces vont sur des cases « correctes » plutôt que sur les meilleures, et au bout de 20 coups l'avantage a changé de camp.",
+      why: "Une erreur ou gaffe au plus, mais au moins quatre imprécisions et plus de 40 centipions perdus par coup en moyenne : la perte vient d'une accumulation de petits écarts plutôt que d'une faute tactique.",
       how: "Travaille le positionnel : avant de bouger, demande-toi quelle est la meilleure case possible pour cette pièce dans les 5 prochains coups. Étudie les structures de pions de tes ouvertures (où vont les pièces dans CETTE structure).",
     });
 
@@ -364,14 +363,14 @@ export function globalAdvice(a: Aggregate): Advice[] {
   if (pct(a.lossReasons.timeout || 0, losses) >= 20)
     out.push({
       t: Math.round(pct(a.lossReasons.timeout || 0, losses)) + ' % de tes défaites sont au temps',
-      why: "Tu dépenses ton temps sur les coups faciles (début de partie, reprises forcées) et il ne t'en reste plus pour les positions réellement difficiles. Ce n'est pas un problème d'échecs, c'est un problème de budget.",
+      why: "Cause de fin enregistrée pour ces défaites : temps écoulé. Les chiffres ne disent pas où le temps a été dépensé.",
       how: "Budget d'horloge : les 10 premiers coups en moins de 15 % de ton temps ; un coup forcé (reprise unique, seule case légale) se joue en moins de 2 secondes. Garde le gros du temps pour les positions où plusieurs coups se valent. Si ça ne suffit pas, monte d'une cadence.",
     });
 
   if (pct(a.lossReasons.abandoned || 0, losses) >= 10)
     out.push({
       t: 'Parties abandonnées ou déconnexions',
-      why: 'Des points perdus sans jouer : connexion instable, ou parties lancées avant de devoir partir.',
+      why: 'Cause de fin enregistrée pour ces défaites : partie abandonnée (déconnexion ou départ), donc des points perdus sans que la partie se joue.',
       how: "Ne lance pas de partie si tu as moins de temps devant toi que la durée maximale de la cadence. Vérifie ta connexion avant une session.",
     });
 
@@ -381,7 +380,7 @@ export function globalAdvice(a: Aggregate): Advice[] {
     if (s.n >= 10 && o.n >= 10 && ro - r >= 12)
       out.push({
         t: 'Tu scores beaucoup moins avec les ' + lab + ' (' + r.toFixed(0) + ' % contre ' + ro.toFixed(0) + ' %)',
-        why: "Un écart de cette taille vient presque toujours du répertoire : avec les " + lab + " tu subis l'ouverture de l'adversaire au lieu d'imposer une position que tu connais.",
+        why: "Écart de score mesuré sur au moins dix parties de chaque couleur. La cause (répertoire, style de position) n'est pas établie par ces chiffres ; le répertoire est la piste la plus simple à vérifier.",
         how: 'Choisis une réponse unique et joue-la systématiquement avec les ' + lab + '. Note les 3 positions qui reviennent le plus souvent et apprends le plan type de chacune (pas les coups : le plan).',
       });
   }
@@ -393,13 +392,13 @@ export function globalAdvice(a: Aggregate): Advice[] {
   if (ops.length && ops[0][2] <= 35)
     out.push({
       t: 'Ouverture à revoir : ' + ops[0][0] + ' (' + ops[0][2].toFixed(0) + ' % sur ' + ops[0][1].n + ' parties)',
-      why: "Tu arrives dans des positions que tu ne comprends pas : soit tu sors de la théorie très tôt, soit tu connais les coups mais pas les plans qui suivent.",
+      why: "Score mesuré sur au moins cinq parties de cette ouverture. Il ne dit pas à quel moment ces parties ont basculé : l'analyse moteur de quelques-unes le montrera.",
       how: "Rejoue ces parties et repère le premier coup où tu hésites : c'est là qu'il faut apprendre. Si tu ne veux pas l'étudier, change d'ouverture — mais une seule à la fois.",
     });
   if (ops.length > 1 && ops[ops.length - 1][2] >= 60)
     out.push({
       t: 'Ton point fort : ' + ops[ops.length - 1][0] + ' (' + ops[ops.length - 1][2].toFixed(0) + ' %)',
-      why: 'Tu connais les plans de cette structure, donc tu joues plus vite et plus juste.',
+      why: 'Score mesuré sur au moins cinq parties de cette ouverture : c\'est ton meilleur résultat parmi tes ouvertures les plus jouées.',
       how: "Cherche-la plus souvent (choix du premier coup, ordre des coups) et approfondis-la : c'est le meilleur rapport effort/points. Regarde les parties de maîtres dans cette ouverture.",
     });
 
@@ -408,7 +407,7 @@ export function globalAdvice(a: Aggregate): Advice[] {
   if (classes.length > 1 && worstC && worstC[1] <= 42)
     out.push({
       t: 'Cadence la moins rentable : ' + worstC[0] + ' (' + worstC[1].toFixed(0) + ' % sur ' + worstC[2] + ' parties)',
-      why: 'Cette cadence ne laisse pas assez de temps pour la façon dont tu calcules, ou au contraire tu la joues sans te concentrer.',
+      why: 'Score mesuré sur au moins dix parties de cette cadence, le plus faible de tes cadences. Les chiffres ne disent pas pourquoi.',
       how: "Pour gagner du classement : joue la cadence où tu scores le mieux. Pour progresser réellement : joue plus lent (10+0 minimum) et analyse chaque partie — le blitz entretient le niveau, il ne le construit pas.",
     });
 
@@ -416,11 +415,11 @@ export function globalAdvice(a: Aggregate): Advice[] {
     const avg = a.accSum / a.accN;
     out.push({
       t: 'Précision moyenne (chess.com) : ' + avg.toFixed(1) + ' %',
-      why: avg < 70
-        ? 'Sous 70 %, ce sont les fautes tactiques qui décident tes parties, pas la stratégie.'
+      why: 'Moyenne des précisions calculées par chess.com sur ' + a.accN + ' parties. ' + (avg < 70
+        ? 'Repère général, pas un diagnostic : sous 70 %, les fautes tactiques pèsent en général plus que la stratégie.'
         : avg < 82
-          ? 'À ce niveau les grosses fautes se raréfient : ce sont les plans et les finales qui font la différence.'
-          : 'Très peu de fautes : ton niveau se joue sur les détails positionnels.',
+          ? 'Repère général, pas un diagnostic : à ce niveau, les grosses fautes se raréfient et les plans et les finales pèsent davantage.'
+          : 'Repère général, pas un diagnostic : très peu de fautes, le niveau se joue plutôt sur les détails positionnels.'),
       how: avg < 70
         ? '15 puzzles par jour, sans chrono, en vérifiant la réponse de l\'adversaire à chaque coup candidat.'
         : avg < 82

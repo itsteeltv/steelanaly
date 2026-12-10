@@ -25,8 +25,8 @@ export const AdviceList = ({ id, list }: { id: string; list: Advice[] }) =>
   <ol id={id} class="advice">
     {list.map(x => <li>
       <b>{x.t}</b>
-      {x.why && <p><span class="lbl">Pourquoi</span>{x.why}</p>}
-      {x.how && <p><span class="lbl ok">Comment corriger</span>{x.how}</p>}
+      {x.why && <p><span class="lbl">Constat</span>{x.why}</p>}
+      {x.how && <p><span class="lbl ok">Piste de travail</span>{x.how}</p>}
     </li>)}
   </ol>;
 

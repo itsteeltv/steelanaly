@@ -1,6 +1,6 @@
 # FEATURES — existant contre les 8 modules visés
 
-État au 8 décembre 2026, fin de Phase 1. Les états « existe » renvoient à des vérifications réelles : `AUDIT.md` pour l'existant d'origine, `TESTING.md` pour ce qui a été ajouté en Phase 1.
+État au 10 décembre 2026, Phase 3, étape 3d. Les états « existe » renvoient à des vérifications réelles : `AUDIT.md` pour l'existant d'origine, `TESTING.md` pour ce qui a été ajouté en Phase 1.
 
 Légende : ✅ existe et vérifié · 🟡 existe mais à améliorer · ❌ à créer. La colonne « Phase » renvoie à `ROADMAP.md`.
 
@@ -9,7 +9,7 @@ Légende : ✅ existe et vérifié · 🟡 existe mais à améliorer · ❌ à c
 | Module | Existant | À améliorer | À créer | Couverture estimée |
 | --- | --- | --- | --- | --- |
 | 1. Statistiques avancées | score, V/N/D, couleur, ouvertures, causes | précision, ouvertures, conseils | graphiques, classement, phases, périodes, confiance | ≈ 25 % |
-| 2. Explications des coups | éval avant/après, meilleur coup, réponse adverse | classification, motifs | explication fondée sur la position, variantes jouables, flèches | ≈ 20 % |
+| 2. Explications des coups | éval avant/après, meilleur coup, réponse adverse, classification calibrée, explications avec certitude (mat, matériel, 7 motifs) | fautes positionnelles (indicatif seulement) | variantes jouables, flèches | ≈ 55 % |
 | 3. Bilan interactif | cartes, phases, coups les plus coûteux | conseils | moments décisifs, résumé en 5 questions, exercices tirés des erreurs | ≈ 30 % |
 | 4. Jouer avec l'entraîneur | rien | — | tout | 0 % |
 | 5. Robots | rien | — | tout | 0 % |
@@ -57,7 +57,7 @@ Les pourcentages sont des ordres de grandeur pour situer l'effort, pas des mesur
 | Meilleures et pires ouvertures, variantes, comparaison | 🟡 une meilleure et une pire, en conseil | 4 |
 | Graphiques quotidiens, hebdomadaires, mensuels | ❌ | 4 |
 | Comparaison de périodes, progrès, régressions | ❌ | 4 |
-| Erreurs récurrentes, habitudes, faiblesses | 🟡 4 motifs heuristiques | 9 |
+| Erreurs récurrentes, habitudes, faiblesses | 🟡 4 motifs établis par les variantes du moteur (3d), sans seuil d'échantillon | 9 |
 | Recommandations fondées sur les données, avec niveau de confiance | 🟡 conseils sans seuil d'échantillon | 9 |
 
 ## Module 2 — Explications des coups
@@ -69,13 +69,13 @@ Les pourcentages sont des ordres de grandeur pour situer l'effort, pas des mesur
 | Sept classes aux règles écrites | ✅ (`ARCHITECTURE.md` §4.4, `CALIBRATION.md`) | fait en 3c |
 | Meilleur coup disponible | ✅ | 3 |
 | Meilleure réponse adverse | ✅ | 3 |
-| Conséquences, menaces ignorées, pièces attaquées | ❌ | 3 |
-| Matériel gagné ou perdu | 🟡 déduit d'une seule capture | 3 |
+| Conséquences, menaces ignorées, pièces attaquées | ✅ réfutation : mat, matériel perdu, motif de la réponse adverse (fourchette, clouage, enfilade, découverte, pièce sans défense) | fait en 3d |
+| Matériel gagné ou perdu | ✅ bilan au terme de la variante du moteur, à la dernière position réglée | fait en 3d |
 | Conséquences stratégiques | ❌ | 3 (limité à ce qui est vérifiable) |
-| Explication compréhensible, leçon à retenir | 🟡 4 textes génériques | 3 |
+| Explication compréhensible, leçon à retenir | 🟡 gabarits remplis avec les coups et les cases réels, piste de travail par motif ; fautes positionnelles sans raison donnée | fait en 3d (partiel) |
 | Échiquier : rejouer une variante, flèches, cases marquées, comparer deux coups | ❌ | 2 (composant) et 3 (données) |
 | Navigation entre les coups | ✅ | 2 |
-| Indication de certitude de l'explication | ❌ | 3 |
+| Indication de certitude de l'explication | ✅ certain, probable, indicatif, avec légende | fait en 3d |
 
 ## Module 3 — Bilan interactif
 
@@ -86,8 +86,8 @@ Les pourcentages sont des ordres de grandeur pour situer l'effort, pas des mesur
 | Pires moments | 🟡 liste des 5 coups les plus coûteux | 3 |
 | Moments décisifs, meilleurs moments | ❌ | 3 |
 | Graphique d'évaluation de la partie | ❌ | 3 |
-| Explication des erreurs et des bons coups | 🟡 erreurs seulement, générique | 3 |
-| Menaces ratées, occasions manquées | 🟡 « mat manqué », « gain manqué » | 3 |
+| Explication des erreurs et des bons coups | ✅ fautes et bons coups (mat, gain de matériel, motif joué) | fait en 3d |
+| Menaces ratées, occasions manquées | ✅ mat manqué, gain manqué, motif manqué, coup par coup | fait en 3d |
 | Navigation directe vers les moments importants | ✅ clic sur un coup coûteux | 3 |
 | Comparaison coup joué / meilleur coup sur l'échiquier | 🟡 cases surlignées, sans variante | 3 |
 | Exercices créés à partir des erreurs | ❌ | 5 |

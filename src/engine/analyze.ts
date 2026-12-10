@@ -1,8 +1,9 @@
 // Analyse d'une partie avec le groupe de moteurs. Sans dépendance au navigateur : testée sous Node
 // avec le vrai moteur (tests/engine/).
 import { Chess } from 'chess.js';
+import { explainPly } from '../domain/analysis/explain';
 import * as M from '../domain/analysis/metrics';
-import type { CachedPly, Color, Motif, Ply, Summary } from '../domain/types';
+import type { CachedPly, Color, Ply, Summary } from '../domain/types';
 import type { EnginePool, Limits, SearchResult, UciEngine } from './uci';
 
 export interface Profile { depth: number; movetime: number }
@@ -130,17 +131,6 @@ export async function analyzeGame(pool: EnginePool, pgn: string, color: Color, p
     const best = isBest ? null : moveInfo(h.before, b.move);
     const reply = moveInfo(h.after, pl.pv[1]);
 
-    // ponytail: heuristique simple (mat annoncé / capture d'une pièce >= cavalier).
-    // Ne distingue pas une pièce vraiment indéfendue d'un simple échange ;
-    // remplacée en Phase 3 par des détecteurs de motifs testés.
-    let threat: Motif | null = null;
-    if (tag === 'gaffe' || tag === 'erreur' || tag === 'imprecision') {
-      if (pl.score?.mate !== undefined && pl.score.mate < 0) threat = 'mat';
-      else if (b.score?.mate !== undefined && b.score.mate > 0) threat = 'mat_manque';
-      else if (reply?.captured && M.PIECE_VAL[reply.captured] >= 3) threat = 'prise';
-      else if (best?.captured && M.PIECE_VAL[best.captured] >= 3) threat = 'gain_manque';
-    }
-
     let secs: number | null = null;
     if (clocks.length === hist.length && base) {
       const prev = i >= 2 ? clocks[i - 2] : base;
@@ -152,10 +142,14 @@ export async function analyzeGame(pool: EnginePool, pgn: string, color: Color, p
       cpBefore, cpAfter, cpLoss: Math.max(0, cpBefore - cpAfter), wpLoss, tag,
       best: best ? best.san : null, bestFrom: best ? best.from : null, bestTo: best ? best.to : null,
       replySan: reply ? reply.san : null,
-      phase: M.phaseOf(h.before, i), secs, threat,
+      phase: M.phaseOf(h.before, i), secs, threat: null,
       evBest: M.toWhite(b.score, h.color), evPlayed: M.toWhite(pl.score, h.color),
       depth: Math.min(b.depth, pl.depth), pvBest: b.pv, pvPlayed: pl.pv,
     };
+  });
+  // Motif de chaque faute : mat, matériel perdu ou gain manqué, démontrés par les variantes.
+  plies.forEach((q, i) => {
+    q.threat = explainPly(hist[i].before, q, i ? { fen: hist[i - 1].before, lan: hist[i - 1].lan } : null)?.threat ?? null;
   });
 
   const depths = plies.map(q => q.depth!);
