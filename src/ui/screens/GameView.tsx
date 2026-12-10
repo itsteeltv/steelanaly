@@ -3,10 +3,11 @@ import { Chess } from 'chess.js';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { CERTAINTY, DETECTORS_VERSION, explainPly } from '../../domain/analysis/explain';
 import * as M from '../../domain/analysis/metrics';
+import { gameReview } from '../../domain/analysis/review';
 import { pickBest } from '../../domain/stats/aggregate';
 import type { Ply } from '../../domain/types';
 import { getAnalysesFor, getGame, getPlies } from '../../data/db';
-import { AdviceList, Board, Card, Empty, Loading, RES, fmtCp, fmtScore, frDate } from '../components';
+import { AdviceList, Board, Card, Empty, EvalGraph, Loading, RES, fmtCp, fmtScore, frDate } from '../components';
 import { batch, label, profile, runBatch, upToDate, useData } from '../store';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -33,6 +34,14 @@ export function GameView({ id }: { id: string }) {
       return [];
     }
   }, [game?.pgn]);
+
+  // Bilan (courbe, bascule, cinq questions), calculé une fois par analyse : il explique chaque coup.
+  // Analyses Stockfish 19 seulement : celles de l'ancien moteur n'ont pas de variantes.
+  const review = useMemo(() => {
+    const pl = data?.plies, g = data?.game, s = data?.analysis?.summary;
+    if (!pl || !g || !s || pl.length !== hist.length || !pl[0]?.pvBest) return null;
+    return gameReview(pl, hist.map(h => h.before), g.color, s, { outcome: g.outcome, reason: g.reason });
+  }, [data, hist]);
 
   const [ply, setPly] = useState(0);
   const [flip, setFlip] = useState(false);
@@ -69,7 +78,7 @@ export function GameView({ id }: { id: string }) {
   const head = (q: Ply) => q.moveNo + (q.color === 'w' ? '. ' : '... ') + q.san;
   // Explication recalculée à l'affichage à partir des variantes enregistrées : toujours celle des
   // détecteurs actuels, même pour une analyse antérieure. `null` : ancien moteur, sans variantes.
-  const expl = p && move ? explainPly(move.before, p, i > 0 ? { fen: hist[i - 1].before, lan: hist[i - 1].lan } : null) : null;
+  const expl = review ? review.explanations[i] ?? null : p && move ? explainPly(move.before, p, i > 0 ? { fen: hist[i - 1].before, lan: hist[i - 1].lan } : null) : null;
   const motif = expl ? (expl.threat ? M.MOTIFS[expl.threat] : null) : p?.threat ? M.MOTIFS[p.threat] : null;
   // Analyse du moteur actuel, assez profonde, mais dont la synthèse vient d'anciens détecteurs.
   const staleMotifs = !!analysis?.engineName && analysis.depth >= pr.depth && analysis.detectors !== DETECTORS_VERSION;
@@ -126,8 +135,8 @@ export function GameView({ id }: { id: string }) {
           <span class="t-gaffe">?? gaffe</span>
         </div>
         <div class="legend">
+          <span class="muted">Certitude des explications :</span>
           {(Object.keys(CERTAINTY) as (keyof typeof CERTAINTY)[]).map(c => <span title={CERTAINTY[c].help}><span class={'cert c-' + c}>{CERTAINTY[c].label}</span></span>)}
-          <span class="muted">: niveau de certitude des explications (survol pour le détail)</span>
         </div>
       </div>
       <div class="movesWrap">
@@ -168,6 +177,8 @@ export function GameView({ id }: { id: string }) {
     <div class="cols">
       <div>
         <h3>Bilan de la partie</h3>
+        {review && <EvalGraph curve={review.curve} at={ply} marks={review.moments.map(m => ({ n: m.n, tag: m.tag }))} onPick={goTo} />}
+        {analysis && !review && analysis.engineName === undefined && <p class="muted">Graphique et résumé indisponibles pour une analyse de l'ancien moteur : ré-analyse la partie.</p>}
         {s ? <>
           <div id="gameCards" class="cards">
             <Card value={s.accuracy.toFixed(1) + ' %'} label="précision" />
@@ -181,6 +192,21 @@ export function GameView({ id }: { id: string }) {
             <thead><tr><th>Phase</th><th class="num">coups</th><th class="num">cp perdus/coup</th><th class="num">fautes</th></tr></thead>
             <tbody>{Object.entries(s.phases).map(([k, ph]) => <tr><td>{k}</td><td class="num">{ph.n}</td><td class="num">{ph.acpl}</td><td class="num">{ph.bad}</td></tr>)}</tbody>
           </table></div>
+          {review && <>
+          <h4>Résumé en cinq questions</h4>
+          <dl id="questions" class="questions">
+            {review.questions.map(x => <>
+              <dt>{x.q}</dt>
+              <dd>{x.a}{x.ply !== null && <> <button type="button" class="linkish" onClick={() => goTo(x.ply! + 1)}>voir le coup</button></>}</dd>
+            </>)}
+          </dl>
+          <h4>Moments décisifs</h4>
+          <ol id="moments" class="moments">
+            {review.moments.map(m => <li><button type="button" class="linkish" onClick={() => goTo(m.n + 1)}>{m.moveNo}{m.color === 'w' ? '.' : '...'}{m.san}</button>
+              {' '}<span class={'t-' + m.tag}>{M.TAGS[m.tag].label.toLowerCase()}</span> ({m.color === game.color ? 'toi' : 'adversaire'}, {Math.round(m.wpLoss)} points de chances de gain)</li>)}
+            {!review.moments.length && <li class="muted">Aucune erreur ni gaffe, d'un côté comme de l'autre.</li>}
+          </ol>
+          </>}
         </> : <p id="gameCards" class="muted">Pas encore analysée par le moteur.</p>}
       </div>
       {s && <div>

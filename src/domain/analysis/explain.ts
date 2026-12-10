@@ -19,7 +19,8 @@ export type Certainty = 'certain' | 'probable' | 'indicatif';
 export type FactKind = 'mat' | 'materiel' | 'couloir' | 'ecart' | PatternKind;
 export type PatternKind = 'fourchette' | 'clouage' | 'enfilade' | 'decouverte' | 'sans_defense';
 
-export interface Fact { kind: FactKind; certainty: Certainty; text: string }
+/** `value` : points de matériel en jeu pour un fait `materiel`. */
+export interface Fact { kind: FactKind; certainty: Certainty; text: string; value?: number }
 export interface Explanation { facts: Fact[]; threat: Motif | null }
 export interface Pattern { kind: PatternKind; label: string; detail: string }
 
@@ -317,7 +318,8 @@ export function explainPly(fen: string, p: PlyLike, prev?: { fen: string; lan: s
   const sb = mover(p.evBest, me), sp = mover(p.evPlayed, me);
   const facts: Fact[] = [];
   let threat: Motif | null = null;
-  const fact = (kind: FactKind, certainty: Certainty, text: string) => facts.push({ kind, certainty, text: text.replace(/ …\./g, ' …') });
+  const fact = (kind: FactKind, certainty: Certainty, text: string, value?: number) =>
+    facts.push({ kind, certainty, text: text.replace(/ …\./g, ' …'), ...(value !== undefined && { value }) });
 
   const afterFen = (() => { const c = new Chess(fen); play(c, p.lan); return c.fen(); })();
   const bestLine = (max?: number) => formatLine(fen, p.pvBest!, max);
@@ -368,13 +370,13 @@ export function explainPly(fen: string, p: PlyLike, prev?: { fen: string; lan: s
     // Perte et gain manqué : sur une faute seulement (sous 5 points, le moteur lui-même hésite).
     if (fault && !isBest && mb.delta - mp.delta >= 1 && mp.delta <= -1) {
       fact('materiel', 'certain', 'Dans la variante du moteur, ' + p.san + ' coûte ' + TO_SIDE[me] + ' ' + lossText(mp) + ' : ' + shown(mp, p.pvPlayed) + '.' +
-        (mb.delta >= 0 ? ' Avec ' + bestSan + ', ' + (mb.delta > 0 ? 'ils gagnaient ' + gainText(mb) : 'ils ne perdaient rien') + '.' : ''));
+        (mb.delta >= 0 ? ' Avec ' + bestSan + ', ' + (mb.delta > 0 ? 'ils gagnaient ' + gainText(mb) : 'ils ne perdaient rien') + '.' : ''), mb.delta - mp.delta);
       if (fault) threat = 'prise';
     } else if (fault && !isBest && mb.delta - mp.delta >= 1 && mb.delta >= 1) {
-      fact('materiel', 'certain', bestSan + ' gagnait ' + gainText(mb) + ' : ' + shown(mb, p.pvBest) + '.');
+      fact('materiel', 'certain', bestSan + ' gagnait ' + gainText(mb) + ' : ' + shown(mb, p.pvBest) + '.', mb.delta - mp.delta);
       if (fault) threat = 'gain_manque';
     } else if (!fault && mp.delta >= 1) {
-      fact('materiel', 'certain', 'Dans la variante du moteur, ' + p.san + ' gagne ' + gainText(mp) + ' : ' + shown(mp, p.pvPlayed) + '.');
+      fact('materiel', 'certain', 'Dans la variante du moteur, ' + p.san + ' gagne ' + gainText(mp) + ' : ' + shown(mp, p.pvPlayed) + '.', mp.delta);
     }
   }
 

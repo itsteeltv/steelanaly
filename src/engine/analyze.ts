@@ -7,17 +7,22 @@ import type { CachedPly, Color, Ply, Summary } from '../domain/types';
 import type { EnginePool, Limits, SearchResult, UciEngine } from './uci';
 
 export interface Profile { depth: number; movetime: number }
+export type EngineKind = 'lite' | 'full';
 
 /**
- * Profondeur visée et plafond de temps par recherche (docs/ARCHITECTURE.md §4.1). Valeurs de départ,
- * à calibrer. Le profil Expert (moteur complet, 94 Mo) n'est pas encore proposé.
+ * Profondeur visée et plafond de temps par recherche (docs/ARCHITECTURE.md §4.1). Le profil Expert
+ * utilise le moteur complet (réseau plus grand, plus fort, plus lent à charger et à calculer).
  */
 export const PROFILES = {
   rapide: { label: 'Rapide', depth: 12, movetime: 100 },
   standard: { label: 'Standard', depth: 16, movetime: 300 },
   approfondi: { label: 'Approfondi', depth: 20, movetime: 2000 },
+  expert: { label: 'Expert', depth: 24, movetime: 5000 },
 } as const;
 export type ProfileName = keyof typeof PROFILES | 'personnalise';
+
+/** Moteur d'un profil : complet pour Expert, lite pour les autres (personnalisé compris). */
+export const engineOf = (name: ProfileName): EngineKind => (name === 'expert' ? 'full' : 'lite');
 
 /** Délai maximal d'un demi-coup (deux recherches au plus), marge large pour les machines lentes. */
 export const timeoutFor = (p: Profile) => 6 * p.movetime + 10_000;

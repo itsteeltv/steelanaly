@@ -76,3 +76,26 @@ export function Board({ fen, flip, hl }: { fen: string; flip: boolean; hl: Highl
   }
   return <div id="board" class="board" role="img" aria-label="Échiquier">{squares}</div>;
 }
+
+/* -------------------------------------------------- graphique d'évaluation ---- */
+
+/**
+ * Courbe des chances de gain des blancs (zone claire) position par position. Un clic amène à la
+ * position ; les erreurs et gaffes sont marquées d'un trait de leur couleur ; `at` : position affichée.
+ */
+export function EvalGraph({ curve, at, marks, onPick }: { curve: number[]; at: number; marks: { n: number; tag: Tag }[]; onPick: (pos: number) => void }) {
+  const W = Math.max(1, curve.length - 1);
+  const pts = curve.map((w, i) => i + ',' + (100 - w).toFixed(2)).join(' ');
+  const pick = (e: MouseEvent) => {
+    const r = (e.currentTarget as SVGElement).getBoundingClientRect();
+    onPick(Math.round(((e.clientX - r.left) / r.width) * W));
+  };
+  return <svg id="evalGraph" class="evalgraph" viewBox={`0 0 ${W} 100`} preserveAspectRatio="none" onClick={pick}
+    role="img" aria-label={`Chances de gain des blancs sur ${W} demi-coups ; un clic amène à la position`}>
+    <rect x="0" y="0" width={W} height="100" class="eg-bg" />
+    <polygon points={`0,100 ${pts} ${W},100`} class="eg-white" />
+    <line x1="0" y1="50" x2={W} y2="50" class="eg-mid" />
+    {marks.map(m => <line x1={m.n + 1} y1="0" x2={m.n + 1} y2="100" class={'eg-mark t-' + m.tag} />)}
+    <line x1={at} y1="0" x2={at} y2="100" class="eg-at" />
+  </svg>;
+}

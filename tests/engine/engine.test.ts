@@ -4,7 +4,7 @@ import { Chess } from 'chess.js';
 import { afterAll, describe, expect, test } from 'vitest';
 import { explainPly } from '../../src/domain/analysis/explain';
 import * as M from '../../src/domain/analysis/metrics';
-import { analyzeGame, PROFILES, type PlyCache } from '../../src/engine/analyze';
+import { analyzeGame, engineOf, PROFILES, type PlyCache } from '../../src/engine/analyze';
 import type { CachedPly } from '../../src/domain/types';
 import { AbortError, EnginePool, UciEngine, type Transport } from '../../src/engine/uci';
 import { nodeTransport } from './node-engine';
@@ -243,4 +243,25 @@ describe('cache de positions et reprise', () => {
 test('les fichiers du moteur servis par l\'application sont ceux du paquet installé', () => {
   for (const f of ['stockfish-19-lite-single.js', 'stockfish-19-lite-single.wasm'])
     expect(readFileSync('public/engine/' + f).equals(readFileSync('node_modules/stockfish/bin/' + f))).toBe(true);
+});
+
+test('profil Expert : le moteur complet s\'identifie, trouve le mat en un, et son réseau diffère du lite', async () => {
+  const full = new UciEngine(nodeTransport('full'));
+  const lite = new UciEngine(nodeTransport());
+  await Promise.all([full.init(), lite.init()]);
+  expect(full.name).toMatch(/^Stockfish 19/);
+  expect(full.name).not.toMatch(/Lite/);
+  expect(full.network).toMatch(/^nn-\w+\.nnue$/);
+  expect(full.network).not.toBe(lite.network);
+  const r = await full.search('6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', { depth: 10, movetime: 2000 });
+  expect(r.move).toBe('a1a8');
+  expect(r.score).toEqual({ mate: 1 });
+  full.terminate();
+  lite.terminate();
+}, 60_000);
+
+test('le profil Expert utilise le moteur complet, les autres le lite', () => {
+  expect(engineOf('expert')).toBe('full');
+  for (const n of ['rapide', 'standard', 'approfondi', 'personnalise'] as const) expect(engineOf(n)).toBe('lite');
+  expect(PROFILES.expert.depth).toBeGreaterThanOrEqual(24);
 });

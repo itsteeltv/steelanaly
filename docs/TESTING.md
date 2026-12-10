@@ -1,6 +1,6 @@
 # TESTING — tests
 
-État au 10 décembre 2026 (Phase 3, étape 3d).
+État au 10 décembre 2026 (fin de Phase 3).
 
 ## Commandes
 
@@ -13,12 +13,13 @@
 | `npm run explain` | explications des fautes sur les miniatures et les parties réelles du jeu de référence, avec le vrai moteur ; invariants et échantillon à relire dans `tests/calibration/explain-report.md` | quelques minutes | non |
 | `npm run test:e2e` | l'application réelle dans Chrome, de bout en bout | 1 à 2 min | oui |
 
-Dernier passage (10 décembre 2026) : 150 tests unitaires, d'intégration et du moteur réussis, typage sans erreur, construction réussie, 55 vérifications de bout en bout sur 55 (dont l'explication de la gaffe du mat du berger), `npm run explain` sans anomalie sur 99 fautes. Le calibrage (9 décembre) n'a pas été relancé : la classification n'a pas changé.
+Dernier passage (10 décembre 2026, fin de Phase 3) : 163 tests unitaires, d'intégration et du moteur réussis (moteur complet compris), typage sans erreur, construction réussie, 65 vérifications de bout en bout sur 65, dont une analyse Expert réelle dans Chrome. `npm run explain` sans anomalie (étape 3d). Le calibrage (9 décembre) n'a pas été relancé : la classification n'a pas changé. Un passage de bout en bout a échoué une fois sur une attente trop tôt satisfaite (style d'erreur resté sur le message d'état) : défaut du test, corrigé.
 
 ## Tests unitaires — `tests/unit/`
 
 | Fichier | Objet |
 | --- | --- |
+| `review.test.ts` | courbe des chances de gain, bascule (dernière position tenable du perdant, redressement passager, partie décidée hors de l'échiquier, nulle), moments décisifs, cinq questions sur le mat du berger vu des deux camps |
 | `explain.test.ts` | détecteurs de motifs sur des positions construites (fourchette, clouage, enfilade, découverte, échec à la découverte, pièce sans défense ou mal défendue, mat du couloir), avec leurs cas négatifs ; bilan matériel d'une variante (prises en suspens, reprise à valeur égale, variante illisible) ; explication complète d'un coup : mat permis, coup qui mate, mat manqué, mat inévitable, matériel perdu, gain manqué, bon coup tactique, reprise qui n'est pas un gain, reprise oubliée, faute sans raison identifiable (indicatif), ancien moteur. Contrôle par mutation : sécurité de la fourchette, reprise en suspens, coup précédent ignoré, chacun fait échouer un test |
 | `metrics.test.ts` | seuils des sept classes figés, règles des mats, précision par coup et par partie, conversion des scores, pourcentage de gain, classification, précision, phases, horloges, nom d'ouverture, cadence, synthèse d'une partie, fusion de synthèses, validation d'une synthèse externe, conseils |
 | `stats.test.ts` | agrégation des résultats, choix de l'analyse affichée, partie déjà analysée ou non |
@@ -44,6 +45,7 @@ Le vrai Stockfish 19 lite (paquet npm `stockfish`), chargé sous Node par `tests
 | Analyse d'une partie | mat du berger : `3...Cf6` gaffe avec motif « mat », `4.Dxf7#` meilleur coup ; aucun « meilleur coup » avec une perte ; ligne théorique de l'Espagnole fermée sans aucune faute au profil standard ; interruption |
 | Cache et reprise | deuxième analyse entièrement relue du cache, sans tâche moteur et avec le même résultat ; clé indépendante des compteurs de coups ; un calcul plus profond sert un profil moins exigeant, pas l'inverse ; une analyse interrompue reprend exactement les demi-coups déjà écrits. Contrôle par mutation : lecture du cache désactivée, puis règle de profondeur supprimée, chaque fois un test échoue |
 | Fichiers servis | `public/engine/` identique au paquet installé |
+| Profil Expert | le moteur complet s'identifie, trouve le mat en un, son réseau diffère de celui du lite ; Expert utilise le moteur complet, les autres profils le lite |
 
 L'analyse du mat du berger vérifie aussi l'explication tirée des variantes réelles du moteur (« Après Nf6, les Blancs matent en 1 : 4.Qxf7#. », certain).
 
@@ -59,7 +61,7 @@ Le réseau est le seul élément simulé (fonction `fetchJson` injectée). Le re
 
 Un script Node sans dépendance supplémentaire : il démarre l'application avec Vite, lance Chrome sans fenêtre et le pilote par le protocole DevTools. Il utilise le vrai moteur et la vraie API chess.com.
 
-Parcours vérifiés : états vides, adresse inconnue, pseudo inexistant, synchronisation, persistance après rechargement et sans accès à chess.com, statistiques, filtres, analyse d'une partie, non-recalcul, vue d'une partie (boutons, clavier, retournement, clic sur un coup), interruption d'une analyse et navigation pendant l'analyse, reprise après rechargement, import PGN (valide, illégal, doublon), détection et reprise d'anciennes analyses, sauvegarde et restauration, outil d'export autonome, affichage mobile, absence d'erreur dans la console.
+Parcours vérifiés : états vides, explication d'une gaffe (mat du berger importé), graphique d'évaluation (clic vers une position), cinq questions et lien « voir le coup », moments décisifs, bouton de mise à jour par lot, profil Expert (moteur complet servi par l'application, analyse réelle d'une partie dans Chrome), adresse inconnue, pseudo inexistant, synchronisation, persistance après rechargement et sans accès à chess.com, statistiques, filtres, analyse d'une partie, non-recalcul, vue d'une partie (boutons, clavier, retournement, clic sur un coup), interruption d'une analyse et navigation pendant l'analyse, reprise après rechargement, import PGN (valide, illégal, doublon), détection et reprise d'anciennes analyses, sauvegarde et restauration, outil d'export autonome, affichage mobile, absence d'erreur dans la console.
 
 Réglages :
 

@@ -1,6 +1,6 @@
 # FEATURES — existant contre les 8 modules visés
 
-État au 10 décembre 2026, Phase 3, étape 3d. Les états « existe » renvoient à des vérifications réelles : `AUDIT.md` pour l'existant d'origine, `TESTING.md` pour ce qui a été ajouté en Phase 1.
+État au 10 décembre 2026, fin de Phase 3. Les états « existe » renvoient à des vérifications réelles : `AUDIT.md` pour l'existant d'origine, `TESTING.md` pour ce qui a été ajouté en Phase 1.
 
 Légende : ✅ existe et vérifié · 🟡 existe mais à améliorer · ❌ à créer. La colonne « Phase » renvoie à `ROADMAP.md`.
 
@@ -10,7 +10,7 @@ Légende : ✅ existe et vérifié · 🟡 existe mais à améliorer · ❌ à c
 | --- | --- | --- | --- | --- |
 | 1. Statistiques avancées | score, V/N/D, couleur, ouvertures, causes | précision, ouvertures, conseils | graphiques, classement, phases, périodes, confiance | ≈ 25 % |
 | 2. Explications des coups | éval avant/après, meilleur coup, réponse adverse, classification calibrée, explications avec certitude (mat, matériel, 7 motifs) | fautes positionnelles (indicatif seulement) | variantes jouables, flèches | ≈ 55 % |
-| 3. Bilan interactif | cartes, phases, coups les plus coûteux | conseils | moments décisifs, résumé en 5 questions, exercices tirés des erreurs | ≈ 30 % |
+| 3. Bilan interactif | cartes, phases, graphique d'évaluation, bascule, moments décisifs, résumé en cinq questions | conseils | exercices tirés des erreurs | ≈ 65 % |
 | 4. Jouer avec l'entraîneur | rien | — | tout | 0 % |
 | 5. Robots | rien | — | tout | 0 % |
 | 6. Leçons | rien | — | tout | 0 % |
@@ -35,7 +35,7 @@ Les pourcentages sont des ordres de grandeur pour situer l'effort, pas des mesur
 | Moteur récent hébergé localement | ✅ Stockfish 19 lite | fait en 3a |
 | File d'analyse avec priorités, annulation, reprise | ✅ | fait en 3a et 3b |
 | Cache des positions partagé entre parties | ✅ | fait en 3b |
-| Profils d'analyse : rapide, standard, approfondi, expert, personnalisé | 🟡 tous sauf Expert ; profondeur atteinte affichée | 3a, 3e |
+| Profils d'analyse : rapide, standard, approfondi, expert, personnalisé | ✅ tous ; Expert sur le moteur complet ; profondeur atteinte affichée | 3a, 3e |
 | Navigation entre écrans | 🟡 cinq écrans (Accueil, Statistiques, Parties, Partie, Paramètres) | routeur fait en 1 ; refonte en 2 |
 | Thème clair | ❌ | 2 |
 | Accessibilité au clavier | 🟡 flèches seulement | 2 |
@@ -84,14 +84,14 @@ Les pourcentages sont des ordres de grandeur pour situer l'effort, pas des mesur
 | Résultat, précision, compteurs par classe | ✅ | 3 |
 | Performances par phase | ✅ | 3 |
 | Pires moments | 🟡 liste des 5 coups les plus coûteux | 3 |
-| Moments décisifs, meilleurs moments | ❌ | 3 |
-| Graphique d'évaluation de la partie | ❌ | 3 |
+| Moments décisifs, meilleurs moments | ✅ erreurs et gaffes des deux camps les plus coûteuses ; coup le plus fort démontré (question 5) | fait en 3e |
+| Graphique d'évaluation de la partie | ✅ chances de gain des blancs, fautes marquées, clic vers la position | fait en 3e |
 | Explication des erreurs et des bons coups | ✅ fautes et bons coups (mat, gain de matériel, motif joué) | fait en 3d |
 | Menaces ratées, occasions manquées | ✅ mat manqué, gain manqué, motif manqué, coup par coup | fait en 3d |
-| Navigation directe vers les moments importants | ✅ clic sur un coup coûteux | 3 |
+| Navigation directe vers les moments importants | ✅ graphique, moments décisifs, réponses du résumé, coups coûteux | 3e |
 | Comparaison coup joué / meilleur coup sur l'échiquier | 🟡 cases surlignées, sans variante | 3 |
 | Exercices créés à partir des erreurs | ❌ | 5 |
-| Résumé final en cinq questions | 🟡 « ce qu'il faut corriger » | 3 |
+| Résumé final en cinq questions | ✅ bascule, plus grosse faute, occasion manquée, phase la plus coûteuse, ce qui a marché ; réponses tirées de l'analyse | fait en 3e |
 
 ## Module 4 — Jouer avec l'entraîneur
 

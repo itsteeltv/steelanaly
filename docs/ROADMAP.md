@@ -6,7 +6,7 @@
 | --- | --- |
 | 0 — Audit et préparation | terminée, validée le 8 décembre 2026 |
 | 1 — Architecture et fondations | terminée, validée le 9 décembre 2026 (commit `85ba29e`) |
-| 3 — Analyseur d'échecs | **en cours** : étapes 3a à 3d validées |
+| 3 — Analyseur d'échecs | **terminée**, en attente de ta validation : étapes 3a à 3d validées, 3e faite |
 | 2, 4 à 10 | non commencées |
 
 Aucune phase ne démarre sans ta validation de la précédente.
@@ -98,13 +98,15 @@ Découpage en étapes :
 | 3b | cache de positions (2) ; reprise d'une analyse interrompue sans recalcul (1) | faite le 9 décembre 2026 |
 | 3c | jeu de parties de référence, calibrage et gel des seuils, mesure de stabilité, précision par coup (5) | faite le 9 décembre 2026 |
 | 3d | détecteurs de motifs et explications par gabarits avec niveau de certitude (7, 8) | faite le 10 décembre 2026 |
-| 3e | bilan : graphique d'évaluation, moments décisifs, résumé (9) ; ré-analyse par lot (10) ; profil Expert (6) | à faire |
+| 3e | bilan : graphique d'évaluation, moments décisifs, résumé (9) ; ré-analyse par lot (10) ; profil Expert (6) | faite le 10 décembre 2026 |
 
 **Bilan de l'étape 3a (9 décembre 2026).** Le moteur Stockfish 19 lite est servi par l'application : l'analyse fonctionne sans connexion. Le meilleur coup et le coup joué sont évalués depuis la même position et à la même profondeur, ce qui supprime le « meilleur coup qui perd des points ». Sur une partie de Carlsen analysée au profil rapide, l'ouverture coûte 3 centipions par coup et aucun coup d'ouverture n'est une faute (l'ancien moteur : 93 centipions par coup, `1.d4` « imprécision »). Ce n'est pas encore le critère final : les seuils ne sont pas calibrés.
 
 **Bilan de l'étape 3c (9 décembre 2026).** Sur 1 291 demi-coups de référence : aucun coup théorique classé faute, aucun coup certain mal classé, 94,2 % des coups au même niveau de faute entre les profils standard et approfondi, 97,8 % des fautes graves confirmées. Les cinq critères de fin de Phase 3 sont désormais tenus : aucun coup théorique classé faute (mesuré sur les lignes de référence, la partie de l'audit n'étant plus disponible), aucun meilleur coup avec une perte, stabilité, reprise sans recalcul (3b), moteur hors ligne (3a). Il reste les points 7 à 10 du plan (étapes 3d et 3e).
 
 **Bilan de l'étape 3d (10 décembre 2026).** Chaque demi-coup reçoit une explication faite de faits vérifiables, chacun marqué certain, probable ou indicatif (`ARCHITECTURE.md` §4.5). Sur les 99 fautes des miniatures et parties réelles du jeu de référence (`npm run explain`) : 51 % ont au moins un fait certain (mat ou matériel au terme de la variante), 20 % un motif probable, 29 % seulement l'écart du moteur, présenté comme tel. Pour les erreurs et gaffes : 54 % / 21 % / 25 %. Aucune anomalie (faute sans fait, explication indicative d'un bon coup, texte mal formé). Les fautes restées indicatives sont positionnelles : l'application ne sait pas encore les nommer. La relecture du rapport a fait corriger, avant livraison, des bilans lus trop loin dans la variante, des reprises prises pour des pièces sans défense, et le texte des promotions.
+
+**Bilan de l'étape 3e et de la Phase 3 (10 décembre 2026).** La vue d'une partie montre la courbe des chances de gain, le coup où la partie a basculé, les moments décisifs et un résumé en cinq questions, chaque réponse tirée de l'analyse et reliée au coup. L'écran Parties propose de mettre à jour par lot les analyses qui ne le sont pas. Le profil Expert analyse avec le moteur complet, servi par l'application ; une analyse réelle est vérifiée dans Chrome. Les dix points du plan de la Phase 3 sont réalisés et ses cinq critères de fin sont tenus (voir le bilan de l'étape 3c). Reste en limite connue : les fautes positionnelles n'ont qu'une explication indicative.
 
 ## Phase 2 — Interface (L)
 
@@ -181,7 +183,7 @@ Le projet n'est déclaré terminé que si les seize critères de réussite du ca
 | # | Décision | Bloque |
 | --- | --- | --- |
 | Reprise de tes anciennes analyses | toujours vérifiée sur données d'essai seulement : à faire de ton côté quand tu le souhaites (`PROJECT.md`) | rien, mais c'est la seule preuve sur tes vraies données |
-| Validation de l'étape 3d | relire `tests/calibration/explain-report.md` (toutes les erreurs et gaffes du jeu de référence, avec leur explication) ; ouvrir une partie analysée et lire les explications | étape 3e |
+| Validation de la Phase 3 | ouvrir une partie analysée : graphique, résumé en cinq questions, moments décisifs ; essayer le profil Expert sur une partie courte | Phase 2 |
 | D6 | identité visuelle distincte de chess.com | Phase 2 |
 
 Décisions déjà prises (D1 à D5) : voir `PROJECT.md`.
@@ -194,6 +196,7 @@ Décisions déjà prises (D1 à D5) : voir `PROJECT.md`.
 | 2026-12-08 | Phase 0 validée. Décisions : pile Vite + TypeScript + Preact + Vitest, Stockfish 19 lite en Phase 3, dépôt git local (commit `527f38c`), interface sans Figma, adresse d'origine non communiquée. |
 | 2026-12-08 | Phase 1 réalisée sur la branche `phase-1` : base locale, import PGN, sauvegarde, reprise des anciennes analyses, navigation par écrans. 57 tests unitaires et d'intégration, 50 vérifications de bout en bout, typage et construction sans erreur. En attente de validation. |
 | 2026-12-09 | Phase 1 validée et enregistrée (commit `85ba29e`). Phase 3 commencée. |
+| 2026-12-10 | Étape 3e : graphique d'évaluation, bascule, moments décisifs, résumé en cinq questions (tes questions par défaut), mise à jour des analyses par lot, profil Expert sur le moteur complet. Les dix points de la Phase 3 sont faits. 163 tests, 65 vérifications de bout en bout. |
 | 2026-12-10 | Étape 3d validée ; pour la 3e, profil Expert retenu : moteur complet servi en local, partie entière (ta décision). |
 | 2026-12-10 | Étape 3c validée. Étape 3d : explications par faits vérifiables avec niveau de certitude (mat, matériel au terme de la variante, sept motifs), textes « Pourquoi » remplacés par des constats. Sur 99 fautes du jeu de référence : 51 % expliquées avec certitude, 20 % par un motif probable, 29 % seulement indicatives. 150 tests, 55 vérifications de bout en bout. |
 | 2026-12-09 | Étape 3b validée, enregistrée (commit `0f5bd92`). Étape 3c : jeu de référence, sources Lichess vérifiées, seuils figés (2 / 3 / 4 — 5 / 10 / 15), règles des mats, précision de Lichess ; deux décisions de ta part sur la stabilité. 116 tests, 52 vérifications de bout en bout, calibrage réussi. |

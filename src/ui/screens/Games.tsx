@@ -5,7 +5,7 @@ import { pickBest } from '../../domain/stats/aggregate';
 import type { Analysis, Game } from '../../domain/types';
 import { AdviceList, Card, Empty, Loading, RES, frDate, plural } from '../components';
 import { PROFILES, type ProfileName } from '../../engine/engine';
-import { batch, profile, runBatch, stopBatch, useLibrary } from '../store';
+import { batch, label, profile, runBatch, stopBatch, upToDate, useLibrary } from '../store';
 
 const PAGE = 300;
 
@@ -27,6 +27,9 @@ export function Games() {
   const view = lib.games.filter(g => (!f.cls || g.timeClass === f.cls) && (!f.color || g.color === f.color) &&
     (!f.res || g.outcome === f.res) && (!op || g.opening.toLowerCase().includes(op)));
   const shown = view.slice(0, limit);
+  // Parties déjà analysées dont l'analyse n'est pas à jour pour ce profil : ancien moteur, anciens
+  // détecteurs de motifs, ou profondeur inférieure. Ré-analysées par lot (les calculs déjà faits sont relus).
+  const stale = lib.games.filter(g => byGame.has(g.id) && !upToDate(g, lib.analyses, pr));
   const classes = [...new Set(lib.games.map(g => g.timeClass))];
   const set = (k: keyof typeof f) => (e: Event) => { setF({ ...f, [k]: (e.currentTarget as HTMLInputElement).value }); setLimit(PAGE); };
 
@@ -59,11 +62,14 @@ export function Games() {
           </select>
         </label>
         <button id="runBatch" type="button" class="primary" disabled={b.running} onClick={() => runBatch(view.slice(0, +n))}>Analyser (filtre courant)</button>
+        {stale.length > 0 && <button id="updateBatch" type="button" disabled={b.running} onClick={() => runBatch(stale)}
+          title="Analyses de l'ancien moteur, d'anciens détecteurs de motifs, ou moins profondes que ce profil">Mettre à jour les {stale.length} analyse{stale.length > 1 ? 's' : ''} pas à jour (profil {label(pr)})</button>}
         <button id="stopBatch" type="button" hidden={!b.running} onClick={stopBatch}>Arrêter</button>
         <progress id="prog" value={b.done} max={b.total} hidden={!b.running} />
         <span id="progTxt" class="muted">{b.running ? 'coup ' + b.done + '/' + b.total : ''}</span>
       </div>
-      <p class="note">Moteur : Stockfish 19 lite, embarqué dans l'application (l'analyse fonctionne hors ligne). Le coup joué est comparé au meilleur coup depuis la même position, à la même profondeur. Seuils des classes calibrés sur un jeu de parties de référence ; les fautes (imprécision, erreur, gaffe) suivent les seuils de Lichess. Les analyses faites avec l'ancien moteur restent affichées tant que la partie n'est pas ré-analysée.</p>
+      {pr.name === 'expert' && <p id="expertNote" class="note">Profil Expert : moteur Stockfish 19 complet (réseau plus grand et plus fort), 99 Mo chargés à la première utilisation, deux moteurs au plus en parallèle. Comptez plusieurs minutes par partie, jusqu'à une demi-heure pour une longue partie.</p>}
+      <p class="note">Moteur : Stockfish 19 lite (Stockfish 19 complet pour le profil Expert), embarqué dans l'application (l'analyse fonctionne hors ligne). Le coup joué est comparé au meilleur coup depuis la même position, à la même profondeur. Seuils des classes calibrés sur un jeu de parties de référence ; les fautes (imprécision, erreur, gaffe) suivent les seuils de Lichess. Les analyses faites avec l'ancien moteur restent affichées tant que la partie n'est pas ré-analysée.</p>
       <Pooled pairs={lib.games.flatMap(g => { const a = best(g); return a ? [[g, a] as const] : []; })} />
     </section>
 

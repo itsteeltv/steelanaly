@@ -4,3 +4,6 @@ dist/
 .DS_Store
 tests/e2e/captures/
 tests/calibration/analyses.json
+# moteur complet (profil Expert) : copié depuis node_modules par vite.config.ts
+public/engine/stockfish-19-single.js
+public/engine/stockfish-19-single.wasm

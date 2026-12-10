@@ -1,6 +1,6 @@
 # KNOWN_ISSUES — défauts connus et limites
 
-État au 10 décembre 2026 (Phase 3, étape 3d). Les références `P0-1`, `R-3`… renvoient à `AUDIT.md` §8.
+État au 10 décembre 2026 (Phase 3, étape 3e). Les références `P0-1`, `R-3`… renvoient à `AUDIT.md` §8.
 
 ## Fiabilité de l'analyse — à corriger en Phase 3
 
@@ -12,6 +12,7 @@ Le moteur a été remplacé à l'étape 3a. Reste :
 | Profil standard | il n'atteint en moyenne qu'environ 14 des 16 demi-coups visés avec 4 moteurs | légèrement moins fiable que son nom ne le laisse croire ; la profondeur est affichée | à revoir si besoin |
 | Classes sans faute | « meilleur » couvre tout coup à moins de 2 points du premier choix du moteur ; excellent, bon coup et correct se partagent la bande de 2 à 5 points, où le moteur lui-même hésite | ces trois classes renseignent peu ; seules les fautes alimentent statistiques et conseils | décision du 9 décembre 2026 |
 | Taille du cache | le cache de positions n'est jamais purgé : quelques centaines d'octets par demi-coup, soit quelques Mo pour des milliers de parties | aucun aujourd'hui | Phase 10 (purge et indicateur d'espace) |
+| Bascule de la partie | définie comme le coup joué depuis la dernière position où le perdant avait au moins 40 % de chances de gain : un seuil choisi, pas une vérité ; une partie perdue au temps ou par abandon dans une position tenable est dite « décidée hors de l'échiquier » | — | — |
 | Fautes positionnelles | une faute sans mat, sans perte de matériel dans la variante et sans motif reconnu ne reçoit qu'une explication indicative (« le moteur préfère… »). Proportion mesurée : `tests/calibration/explain-report.md` | pas de raison donnée pour ces fautes | à reprendre si besoin (structure de pions, sécurité du roi, activité) |
 | Motifs couverts | fourchette, clouage, enfilade, attaque et échec à la découverte, pièce sans défense, mat du couloir. Pas encore : surcharge, déviation, attraction, coup intermédiaire, pièce piégée, double échec | une tactique de ces familles n'est expliquée que par le matériel ou le mat qu'elle produit | — |
 | Motifs « probables » | détection sur l'échiquier sans calcul : les défenseurs comptés sont ceux qui attaquent la case (le roi compris, même s'il ne pourrait pas reprendre sans danger), sans rayons X | un motif signalé peut ne pas être la raison principale de l'écart ; d'où le niveau « probable » | — |
@@ -19,9 +20,9 @@ Le moteur a été remplacé à l'étape 3a. Reste :
 | Synthèses antérieures à la 3d | une analyse Stockfish 19 faite avant l'étape 3d garde dans son bilan les motifs de l'ancienne heuristique, jusqu'à sa mise à jour (bouton dans la vue de la partie, ou analyse par lot ; les calculs déjà faits sont relus). Les explications coup par coup, elles, sont déjà celles des nouveaux détecteurs | compteurs de motifs approximatifs sur ces parties | — |
 | R-3 | conseils globaux sans taille d'échantillon minimale | une tendance peut être annoncée sur trois parties | 9 |
 | R-6 | phases grossières | voir l'audit | 4 |
-| Précision mélangée | la précision des analyses de l'ancien moteur garde l'ancienne formule ; la synthèse de plusieurs parties peut mêler les deux tant qu'elles ne sont pas ré-analysées | écart de quelques points | 3e (ré-analyse par lot) |
-| Profil Expert | moteur complet (94 Mo) non proposé | — | 3e |
-| Anciennes analyses | celles de l'ancien moteur restent affichées tant que la partie n'est pas ré-analysée, avec un avertissement ; pas encore de ré-analyse par lot | — | 3e |
+| Précision mélangée | la précision des analyses de l'ancien moteur garde l'ancienne formule ; la synthèse de plusieurs parties peut mêler les deux tant qu'elles ne sont pas ré-analysées | écart de quelques points | bouton « Mettre à jour les analyses pas à jour » (écran Parties, étape 3e) |
+| Profil Expert | moteur complet, 99 Mo : premier chargement de quelques secondes, de l'ordre de 150 Mo de mémoire par moteur (deux au plus), plusieurs minutes par partie. Il est copié depuis `node_modules` au lancement (`vite.config.ts`) : sans `npm install`, il manque et le profil échoue avec un message | — | — |
+| Anciennes analyses | celles de l'ancien moteur restent affichées, avec un avertissement, tant que la partie n'est pas ré-analysée ; graphique et résumé n'existent que pour les analyses Stockfish 19 (il faut les variantes) | ré-analyse par lot disponible depuis l'étape 3e | — |
 
 Les analyses de l'ancien moteur (reprises ou faites en Phase 1) sont conservées et restent lisibles.
 

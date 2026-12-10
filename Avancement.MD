@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 0 | Audit et préparation | ✅ terminée et validée |
 | 1 | Architecture et fondations | ✅ terminée et validée |
-| 3 | Analyseur (nouveau moteur, classification fiable) | ⏳ en cours : étapes 3a à 3d sur 5 faites |
+| 3 | Analyseur (nouveau moteur, classification fiable) | ✅ terminée, en attente de ta validation |
 | 2 | Interface (refonte, sans Figma) | à faire |
 | 4 | Statistiques avancées | à faire |
 | 5 | Problèmes | à faire |
@@ -26,7 +26,7 @@ Ordre retenu : 0 → 1 → 3 → 2 → 4 → 5 → 6 → 7 → 8 → 9 → 10. L
 | --- | --- |
 | 1. Statistiques avancées | ≈ 25 % : score, V/N/D, couleur, ouvertures, causes de fin de partie |
 | 2. Explications des coups | ≈ 55 % : sept classes calibrées, explications avec niveau de certitude (mat, matériel, sept motifs) |
-| 3. Bilan interactif | ≈ 30 % : cartes, phases, coups les plus coûteux |
+| 3. Bilan interactif | ≈ 65 % : graphique d'évaluation, bascule, moments décisifs, résumé en cinq questions |
 | 4. Jouer avec l'entraîneur | 0 % |
 | 5. Robots | 0 % |
 | 6. Leçons | 0 % |
@@ -76,18 +76,26 @@ Vérifié : 57 tests unitaires et d'intégration, 50 vérifications de bout en b
 - Les « Pourquoi » psychologiques sont remplacés par des constats mesurés ; « Comment corriger » devient « Piste de travail ».
 - Sur 99 fautes du jeu de référence : 51 % expliquées avec certitude, 20 % par un motif probable, 29 % seulement indicatives (des fautes positionnelles).
 
+## Fait en Phase 3 (étape 3e)
+
+- Graphique des chances de gain sous le bilan, cliquable, avec les erreurs et gaffes marquées.
+- Résumé en cinq questions : où la partie a basculé, ta plus grosse faute, l'occasion manquée, la phase la plus coûteuse, ce qui a marché. Chaque réponse renvoie au coup.
+- Moments décisifs : les erreurs et gaffes les plus coûteuses des deux camps.
+- Écran Parties : « Mettre à jour les analyses pas à jour » (ancien moteur, anciens motifs, profondeur inférieure), en une fois.
+- Profil Expert : moteur Stockfish 19 complet (99 Mo), servi par l'application, chargé seulement si tu le choisis. Compte plusieurs minutes par partie.
+
 ## Ce qui n'est pas encore bon
 
 - Les fautes positionnelles (environ 3 sur 10) n'ont qu'une explication indicative.
 - Les analyses Stockfish 19 faites avant le 10 décembre comptent leurs motifs avec l'ancienne règle : bouton « Mettre à jour l'analyse » (rapide, les calculs sont relus).
-- Les analyses de l'ancien moteur restent affichées tant que tu ne ré-analyses pas la partie (bouton dans la vue d'une partie).
+- Les analyses de l'ancien moteur restent affichées tant que tu ne les mets pas à jour (bouton par lot dans Parties, ou dans la vue d'une partie).
 - La reprise des anciennes analyses n'a été testée que sur des données d'essai, pas sur les tiennes.
 - L'apparence est celle d'origine (Phase 2).
 
 ## En attente de ta part
 
-1. Relire `tests/calibration/explain-report.md` : toutes les erreurs et gaffes du jeu de référence avec leur explication.
-2. Valider l'étape 3d pour passer à la 3e (graphique d'évaluation, moments décisifs, résumé, ré-analyse par lot, profil Expert).
+1. Valider la Phase 3 : ouvrir une partie analysée (graphique, cinq questions, moments décisifs), et essayer le profil Expert sur une partie courte.
+2. Pour la Phase 2 (interface) : décision D6, l'identité visuelle, distincte de celle de chess.com.
 
 ## Pour le détail
 

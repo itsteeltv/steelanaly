@@ -142,6 +142,9 @@ try {
   // Le moteur est servi par l'application : l'analyse ne doit dépendre d'aucun serveur extérieur.
   await cdp('Network.setBlockedURLs', { urls: ['*api.chess.com*', '*cdn.jsdelivr.net*'] });
   await setVal('#profile', 'rapide'); await setVal('#batchN', '1'); await click('#runBatch');
+  // Le message d'état garde le style « erreur » de la synchronisation hors ligne ci-dessus tant que
+  // l'analyse n'a pas affiché son premier message : sans cette attente, `statusDone` conclut trop tôt.
+  await waitFor(`!document.querySelector('#status').classList.contains('err')`, 10000);
   await statusDone('/^Analyse terminée/');
   check('une partie est analysée, sans chess.com ni CDN', /^Analyse terminée/.test(await ev(txt('#status'))), await ev(txt('#status')));
   await cdp('Network.setBlockedURLs', { urls: [] });
@@ -217,6 +220,34 @@ try {
   check('le motif « Mat forcé permis » est nommé', /Mat forcé permis/.test(ex), ex);
   check('la légende des niveaux de certitude est affichée', /Probable/.test(await ev(`document.querySelector('.game').textContent`)));
   await shot('05-explication');
+
+  console.log('\nBilan : graphique, cinq questions, moments décisifs');
+  check('le graphique d\'évaluation est affiché', await ev(count('#evalGraph polygon')) === 1);
+  check('le résumé pose cinq questions', await ev(count('#questions dt')) === 5, await ev(txt('#questions')));
+  const q1 = await ev(`document.querySelector('#questions dd').textContent`);
+  check('la partie a basculé sur 3...Nf6', /3\.\.\.Nf6/.test(q1), q1);
+  await click('#first');
+  await ev(`document.querySelector('#questions dd button').click()`); await sleep(150);
+  check('« voir le coup » amène au coup de la bascule', /Nf6/.test(await ev(txt('#plyInfo .ply-head'))), await ev(txt('#plyInfo .ply-head')));
+  check('les moments décisifs contiennent la gaffe', /Nf6/.test(await ev(txt('#moments'))), await ev(txt('#moments')));
+  await click('#first');
+  await ev(`(() => { const s = document.querySelector('#evalGraph'), r = s.getBoundingClientRect(); s.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: r.right - 1, clientY: r.top + 5 })); })()`); await sleep(150);
+  check('un clic sur le graphique amène à la position', /Qxf7#/.test(await ev(txt('#plyInfo .ply-head'))), await ev(txt('#plyInfo .ply-head')));
+
+  console.log('\nProfil Expert et mise à jour par lot');
+  const gameHash = await ev('location.hash');
+  await go('/parties'); await waitFor(count('#games tbody tr') + ' > 0');
+  await setVal('#profile', 'standard'); await sleep(200);
+  check('les analyses moins profondes que le profil sont proposées à la mise à jour', /Mettre à jour les \d+ analyses? pas à jour/.test(await ev(txt('#updateBatch'))), await ev(txt('#updateBatch')));
+  await setVal('#profile', 'expert'); await sleep(200);
+  check('le profil Expert est proposé, avec sa durée annoncée', /moteur Stockfish 19 complet/.test(await ev(txt('#expertNote'))));
+  const wasm = await ev(`fetch('/engine/stockfish-19-single.wasm', { method: 'HEAD' }).then(r => r.ok && +r.headers.get('content-length'))`);
+  check('le moteur complet est servi par l\'application', wasm > 90e6, wasm);
+  await go(gameHash.slice(1)); await waitFor(`document.querySelector('#analyzeThis')`);
+  await click('#analyzeThis');
+  await waitFor(`!document.querySelector('#analyzeThis')`, 300000);
+  const expertInfo = await ev(txt('#engineInfo'));
+  check('une partie analysée au profil Expert, avec le moteur complet, dans le navigateur', /Stockfish 19/.test(expertInfo) && !/Lite/.test(expertInfo) && /expert/.test(expertInfo), expertInfo);
 
   console.log('\nAnciennes analyses et sauvegarde');
   const legacy = JSON.stringify({ color: 'w', summary: { accuracy: 77.7, moves: 1 }, plies: [{ n: 0, moveNo: 1, color: 'w', san: 'e4', lan: 'e2e4', from: 'e2', to: 'e4', cpBefore: 20, cpAfter: 15, cpLoss: 5, wpLoss: 0.5, tag: 'bon',

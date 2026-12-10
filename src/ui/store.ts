@@ -1,7 +1,7 @@
 // État partagé de l'interface : base ouverte, message d'état, analyse en cours, route.
 import { useEffect, useState } from 'preact/hooks';
 import { getAnalyses, getGames, getPosition, getSetting, openAppDb, putAnalysis, putPosition, type Db } from '../data/db';
-import { AbortError, ENGINE_ID, PROFILES, analyzeGame, getPool, type Profile, type ProfileName } from '../engine/engine';
+import { AbortError, ENGINES, PROFILES, analyzeGame, engineOf, getPool, type Profile, type ProfileName } from '../engine/engine';
 import { DETECTORS_VERSION } from '../domain/analysis/explain';
 import { isAnalyzed } from '../domain/stats/aggregate';
 import type { Analysis, CachedPly, Game } from '../domain/types';
@@ -72,8 +72,13 @@ export function useRoute(): string {
 export const profile = createStore<{ name: ProfileName } & Profile>({ name: 'standard', ...PROFILES.standard });
 export const batch = createStore({ running: false, done: 0, total: 1 });
 
-/** Vrai si le moteur courant a déjà analysé cette partie au moins à cette profondeur, avec les détecteurs actuels. */
-export const upToDate = (g: Game, analyses: Analysis[], p: Profile) => isAnalyzed(analyses, g.id, ENGINE_ID, p.depth, DETECTORS_VERSION);
+/**
+ * Vrai si la partie est déjà analysée au moins à cette profondeur, avec les détecteurs actuels, par
+ * le moteur du profil ou par un plus fort (une analyse Expert dispense des profils du moteur lite).
+ */
+export const upToDate = (g: Game, analyses: Analysis[], p: Profile & { name: ProfileName }) =>
+  (engineOf(p.name) === 'lite' ? [ENGINES.lite.id, ENGINES.full.id] : [ENGINES.full.id])
+    .some(e => isAnalyzed(analyses, g.id, e, p.depth, DETECTORS_VERSION));
 
 let controller: AbortController | null = null;
 
@@ -91,9 +96,11 @@ export async function runBatch(games: Game[], priority = 2): Promise<void> {
   const { signal } = controller;
   try {
     say('Démarrage du moteur…');
-    const pool = await getPool();
+    const kind = engineOf(p.name), engineId = ENGINES[kind].id;
+    if (kind === 'full') say('Chargement du moteur complet (99 Mo, la première fois seulement)…');
+    const pool = await getPool(kind);
     // Cache propre au moteur et à son réseau : chaque demi-coup calculé y est écrit aussitôt.
-    const engineKey = ENGINE_ID + '/' + pool.network;
+    const engineKey = engineId + '/' + pool.network;
     const cache = { get: (fen: string, move: string) => getPosition(db, engineKey, fen, move), put: (e: CachedPly) => putPosition(db, engineKey, e) };
     let reused = 0;
     for (const [i, g] of todo.entries()) {
@@ -102,7 +109,7 @@ export async function runBatch(games: Game[], priority = 2): Promise<void> {
       const res = await analyzeGame(pool, g.pgn, g.color, p, { signal, priority, cache, onProgress: (done, total) => batch.set({ running: true, done, total }) });
       reused += res.fromCache;
       await putAnalysis(db, {
-        gameId: g.id, engine: ENGINE_ID, depth: p.depth, color: g.color, summary: res.summary, createdAt: Date.now(),
+        gameId: g.id, engine: engineId, depth: p.depth, color: g.color, summary: res.summary, createdAt: Date.now(),
         engineName: pool.name, network: pool.network, profile: p.name, movetime: p.movetime, depthMin: res.depthMin, depthAvg: res.depthAvg, detectors: DETECTORS_VERSION,
       }, res.plies);
       bump();

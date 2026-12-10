@@ -70,7 +70,9 @@ Les valeurs sont des points de départ à calibrer en Phase 3. La profondeur est
 
 Le moteur lite mono-thread (1,8 Mo) fonctionne sur n'importe quel hébergement statique. Les variantes multi-thread exigent deux en-têtes HTTP d'isolation que le serveur de développement peut envoyer ; elles restent une option, car lancer plusieurs moteurs mono-thread en parallèle donne déjà l'essentiel du gain sur une machine à 16 cœurs.
 
-**Réalisé (étape 3a)** : profils rapide, standard, approfondi et personnalisé, avec les valeurs ci-dessus (`src/engine/analyze.ts`). Le profil Expert viendra en 3e.
+**Réalisé (étape 3a)** : profils rapide, standard, approfondi et personnalisé, avec les valeurs ci-dessus (`src/engine/analyze.ts`).
+
+**Réalisé (étape 3e)** : profil Expert, profondeur 24 plafonnée à 5 s par recherche, sur le moteur complet (`stockfish-19-single`, 99 Mo). Ta décision du 10 décembre 2026 : servi par l'application elle-même et appliqué à toute la partie. Le fichier n'est pas versionné (trop gros) : `vite.config.ts` le copie depuis le paquet npm vers `public/engine/` au lancement et à la construction. Le navigateur ne le charge que si le profil est choisi. Deux moteurs au plus (mémoire). Identifiant `sf19-full`, distinct du lite pour les analyses et le cache ; une analyse Expert dispense des profils du moteur lite de profondeur inférieure.
 
 ### 4.2 Service d'analyse
 
@@ -136,6 +138,17 @@ Réalisation (étape 3d, `src/domain/analysis/explain.ts`, testée par `tests/un
 Sur une faute, les motifs sont cherchés dans la réfutation (les deux premiers coups adverses de la variante du coup joué) et dans la variante du meilleur coup (« manqué »). Sur un coup sans faute, dans le coup lui-même. « Case sûre » : la pièce n'y est pas attaquée, ou elle y est défendue et aucun attaquant ne vaut moins qu'elle.
 
 L'explication est recalculée à l'affichage à partir des variantes enregistrées avec chaque demi-coup : une analyse faite avant l'étape 3d s'explique sans nouveau calcul. Le motif de chaque faute (`threat` : mat permis, mat manqué, matériel perdu, gain manqué) est aussi enregistré pour les synthèses ; une analyse porte la version des détecteurs qui l'ont rempli (`detectors`), et l'application propose de mettre à jour celles d'une version antérieure (les calculs du moteur sont relus dans le cache).
+
+### 4.6 Bilan d'une partie (étape 3e)
+
+`src/domain/analysis/review.ts`, testé par `tests/unit/review.test.ts`. Calculé à l'affichage à partir des demi-coups enregistrés (analyses Stockfish 19).
+
+| Élément | Règle |
+| --- | --- |
+| Courbe | chances de gain des blancs à chaque position (formule de Lichess), clic vers la position |
+| Bascule | coup joué depuis la dernière position où le perdant avait au moins 40 % de chances de gain. Si cette position est la dernière : partie décidée hors de l'échiquier (temps, abandon). Nulle : le plus grand écart, s'il atteint 10 points |
+| Moments décisifs | erreurs et gaffes des deux camps, les cinq plus coûteuses, dans l'ordre de la partie |
+| Cinq questions | où la partie a basculé ; ta plus grosse faute (avec son fait le plus sûr) ; l'occasion manquée (mat ou gain de matériel démontré par la variante du meilleur coup) ; la phase la plus coûteuse (au moins trois coups) ; ce qui a marché (meilleurs coups, coup le plus fort démontré). Chaque réponse sans donnée le dit |
 
 ## 5. Base de données locale
 

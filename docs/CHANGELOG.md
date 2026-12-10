@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## Phase 3, étape 3e — Bilan, ré-analyse par lot, profil Expert (10 décembre 2026)
+
+### Ajouté
+
+- Graphique d'évaluation de la partie (chances de gain des blancs), erreurs et gaffes marquées, clic vers la position.
+- Bascule de la partie, moments décisifs (erreurs et gaffes des deux camps), résumé en cinq questions, chaque réponse avec un lien vers le coup (`src/domain/analysis/review.ts`).
+- Profil Expert : moteur Stockfish 19 complet (99 Mo), profondeur 24, 5 s au plus par recherche, deux moteurs au plus. Servi par l'application, copié depuis le paquet npm au lancement, non versionné.
+- Écran Parties : bouton « Mettre à jour les analyses pas à jour » (ancien moteur, anciens détecteurs, profondeur inférieure au profil), par lot.
+
+### Modifié
+
+- Une analyse Expert dispense de relancer les profils du moteur lite de profondeur inférieure.
+- Vue d'une partie : légende de certitude reformulée.
+
 ## Phase 3, étape 3d — Explications des coups (10 décembre 2026)
 
 ### Ajouté
